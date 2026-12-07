@@ -50,16 +50,17 @@ curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors -o "$ARCHIVE" \
 SHA256=$(sha256sum "$ARCHIVE" | awk '{print $1}')
 # Upstream publishes no checksums or signatures for its source, so confirm the
 # archive was cut from the tag's commit before pinning its hash.
-TAR_COMMIT=$(zcat "$ARCHIVE" | git get-tar-commit-id)
+# get-tar-commit-id stops reading after the header, so zcat may die of SIGPIPE.
+TAR_COMMIT=$(zcat "$ARCHIVE" 2>/dev/null | git get-tar-commit-id || true)
 TAG_REFS=$(git ls-remote https://github.com/gcash/bchd.git "refs/tags/${TAG}" "refs/tags/${TAG}^{}")
-TAG_COMMIT=$(printf '%s\n' "$TAG_REFS" | awk '/\^\{\}$/ {print $1; found=1} END {}' | head -1)
+TAG_COMMIT=$(printf '%s\n' "$TAG_REFS" | awk '/\^\{\}$/ {print $1}' | head -1)
 [ -n "$TAG_COMMIT" ] || TAG_COMMIT=$(printf '%s\n' "$TAG_REFS" | awk '{print $1}' | head -1)
 if [ -z "$TAR_COMMIT" ] || [ "$TAR_COMMIT" != "$TAG_COMMIT" ]; then
   echo "::error::Archive for $TAG was cut from '${TAR_COMMIT}', but the tag points at '${TAG_COMMIT}'" >&2
   exit 1
 fi
 GO_NEEDED=$(tar -xzOf "$ARCHIVE" --wildcards '*/go.mod' 2>/dev/null |
-  sed -nE 's/^go[[:space:]]+([0-9]+\.[0-9]+).*/\1/p' | head -1)
+  sed -nE 's/^go[[:space:]]+([0-9]+\.[0-9]+).*/\1/p' | head -1 || true)
 
 python3 - "$VERSIONS_DIR" "$CURRENT_VERSION" "$NEW_VERSION" "$UPSTREAM" <<'PY'
 import os, re, sys
