@@ -18,22 +18,28 @@ Freshly scaffolded? Work the
 guide page, not a file in this repo — read it, don't copy it in.
 
 Keep `README.md` (technical reference for an AI support or administering agent) and
-`instructions.md` (end-user docs) in sync with your changes.
+`instructions.md` (end-user docs) in sync with your changes. This file restates neither:
+whoever changes the package has both, so it carries only what they don't — repo mechanics,
+a change that looks right and is not, where the next thing gets added, a naming trap, a
+build or test invocation particular to this repo.
 
-**Bugs and feature requests are GitHub issues on this repo** — file them as you find them.
+**Fix a defect you spot rather than reporting it** — you have the package open and the
+context to be sure. File **a GitHub issue on this repo** only when the call isn't yours to
+make: you can't pin the cause down, two defensible fixes exist, or it's too large to ride on
+the work in hand. An open issue is a report, not a queue — implement one when you're asked
+to or when it's labelled `Approved`, then close it with `Closes #<n>`.
+
 Don't record work in the repo instead: no `TODO.md`, no `NOTES.md`, no `PLAN.md`. What you
 verified, tried, and decided belongs in the commit message and the PR body.
 
 ## This repo
 
-- **The packaging is derived from Bitcoin Core's.** `main.ts`, `interfaces.ts`, and `init/watchHosts.ts` mirror `start9-registry/bitcoin-core`; compare against that package when a construct here is unclear.
-- **Don't declare the RPC or gRPC binds as `protocol: 'http'`.** BCHD terminates TLS itself on both, so an HTTP declaration makes the StartOS reverse proxy probe the backend every ~30s — endless `TLS handshake error … EOF` in the logs, and broken gRPC forwarding. Both are declared as pass-through TLS (`secure: { ssl: true }`, `protocol: null`).
-- **Don't probe a TLS port by opening a socket.** The gRPC and stunnel checks read LISTEN state out of `/proc/1/net/tcp{,6}` precisely because `nc -z` and friends complete a TCP handshake and drop it, which the Go server logs as a failed TLS handshake on every poll.
-- **INI values read back as strings.** `ini01` in `fileModels/bchd.conf.ts` coerces `"0"`/`"1"`/`"true"` to a numeric `0 | 1`; without it a `z.literal(0)` never matches and a flag cannot be turned off. Compare with `=== 1`, and keep new flags going through `ini01`.
-- **Tor's SOCKS proxy is reached over the service bridge with a `9050` fallback.** Tor exports no interface, and the fallback holds the address constant while Tor is absent, so the `.const()` doesn't restart the node on Tor install/uninstall. A dead bridge address is just connection-refused, which is why the Tor flags are safe to pass unconditionally.
-- **The stunnel sidecar is temporary by design.** It exists because ckpool-lineage miners (asicseer-pool, ckpool) have no TLS library. When upstream gains TLS, remove the daemon and the `rpc-plaintext` interface in one commit — the miner packages need no change.
-- **`--rpcmaxclients=50` is deliberate.** BCHD defaults to 10, and the health checks plus a consumer can exceed that during sync while slow chain-locked calls are in flight, rejecting calls with "Max RPC clients exceeded".
-- **`TARGETOS`/`TARGETARCH` are redeclared in the `Dockerfile` without defaults on purpose.** Giving a predefined build arg a default shadows what buildx injects, which would pin every target to one architecture.
+- **Don't declare the RPC or gRPC binds as `protocol: 'http'`.** BCHD terminates TLS itself on both, and an HTTP declaration breaks gRPC forwarding through the proxy.
+- **Don't probe a TLS port by opening a socket.** The Go server logs every bare connect-and-close as a failed handshake; read LISTEN state from `/proc/1/net/tcp{,6}` as the gRPC and stunnel checks do.
+- **Send every new `bchd.conf` flag through `ini01` and compare with `=== 1`.** INI values read back as strings, so a `z.literal(0)` never matches and the flag cannot be turned off.
+- **Keep `TARGETOS`/`TARGETARCH` in the `Dockerfile` without defaults.** A default shadows what buildx injects and pins every target to one architecture.
+- **`--blockprioritysize=0` is deliberate.** Block templates are filled by fee from the first byte; BCHD's default priority phase plus a 0-byte `blockminsize` can leave low-fee and deep unconfirmed-chain transactions out of `getblocktemplate` on a backlog.
+- **User-visible strings go through `i18n()`.** Every key lives in `startos/i18n/dictionaries/default.ts` with Spanish, German, Polish and French in `translations.ts`; a reworded string is a new key with new translations, and an unused key is dropped. Manifest and dependency descriptions are locale objects in `startos/manifest/i18n.ts`.
 
 ## Repository conventions
 
@@ -47,19 +53,23 @@ near-replica of that copy: every difference must be one of those listed below.
   and so does the upstream bot's dispatch after an auto-bump.
   `next` is kept on purpose: Start9's Sync Next workflow mirrors `master` into
   it, so do not delete it.
-- **Versions:** `<upstream>:<revision>` in the single `startos/versions/current.ts`.
-  Never change the upstream part by hand; a new upstream starts at `:0` (the
-  auto-bump does this). The revision is bumped only when the maintainer
-  decides — never for alignment, template, docs, CI or archive changes. `ALLOW_DOWNGRADE` stays `false` unless a
-  release is known to be reversible.
+- **Versions:** `<upstream>:<revision>` in `startos/versions/current.ts`; an
+  earlier version keeps its own `startos/versions/v<version>.ts` only while its
+  up migration still has to run for older installs. Never change the upstream
+  part by hand; a new upstream starts at `:0` (the auto-bump does this, and
+  first keeps an outgoing `current.ts` with a migration as its own file). The
+  revision is bumped only when the maintainer decides — never for alignment,
+  template, docs, CI or archive changes. A version number can exist on both
+  this repo and Start9-Community with different contents (`0.22.2:3`), so a
+  migration that both lines need runs from `current.ts` as well and must be
+  safe to run twice.
 - **`assets/` vs `archive/`:** `assets/` is packed into the s9pk as a whole. Here
   it holds Start9's files (`bchd-logo.svg`, used by the README, `icon.svg` and
   `instructions.md`); leave them as Start9 has them. `archive/` holds reference
   material (`ABOUT.md`, picture variants) and is not packed. Never delete
   anything in `archive/`.
 - **What StartOS shows:** name from `title` in `startos/manifest/index.ts`,
-  description and About text from `description.short`/`description.long` in
-  `startos/manifest/index.ts`,
+  description and About text from `short`/`long` in `startos/manifest/i18n.ts`,
   Instructions tab from `instructions.md` (required), logo from `icon.png`.
 - **Commit and PR hygiene:** no session links, `Co-Authored-By` trailers or
   "Generated with" footers in commit messages, PR descriptions or comments.
@@ -70,10 +80,23 @@ near-replica of that copy: every difference must be one of those listed below.
 - **Toolchain:** always follow the latest Start9 tooling — the newest
   `@start9labs/start-sdk` on npm (pinned exactly, with the `overrides` entry),
   the newest `start-cli` release, and the latest `Start9Labs/hello-world-startos`
-  template. Its boilerplate files (workflows, `Makefile`, `tsconfig.json`,
-  `.gitignore`, `.dockerignore`, `CLAUDE.md`, `startos/index.ts`,
-  `startos/sdk.ts`, `startos/i18n/index.ts`, `startos/versions/index.ts`) stay
-  byte-identical to it unless a difference is listed below. When the template,
-  SDK or CLI moves, update every package. Where the template and the
-  Start9-Community copy disagree, the template wins.
-- **Deliberate differences from Start9-Community:** `--blockprioritysize=0` in `main.ts` (block templates filled by fee); `.gitignore`, `startos/index.ts` and `startos/sdk.ts` synced to the hello-world template; `riscv` in the Makefile `ARCHES` (BCHD is pure Go and builds for it); `bchd`/`bchctl` taken from the official `ghcr.io/gcash/bchd` image for amd64/arm64 (riscv64 and `gencerts` compiled from the same tag), and `check-upstream.yml` waits for that image before bumping; translations in `startos/i18n/` (Spanish, German, Polish and French, as in the hello-world template; Start9-Community's copy has none); `ALLOW_DOWNGRADE` in `current.ts`; `check-upstream.yml` + `scripts/auto-bump.sh` (daily upstream check, commits the bump to `master` and dispatches Tag and Release; `tagAndRelease.yml` accepts that dispatch); `dependabot.yml`; `session-link-guard.yml`; `archive/`; the matching README notes.
+  template. Its boilerplate files (`Makefile`, `tsconfig.json`, `.gitignore`,
+  `.dockerignore`, `CLAUDE.md`, `startos/index.ts`, `startos/sdk.ts`,
+  `startos/i18n/index.ts`, `startos/versions/index.ts`) stay byte-identical to
+  it unless a difference is listed below. The shared workflows follow
+  Start9-Community's copy, which tracks the template. When the template, SDK
+  or CLI moves, update every package.
+- **Deliberate differences from Start9-Community:** the newer upstream BCHD
+  (`ARG BCHD_VERSION`/`ARG BCHD_SHA256` and the Go build image in the
+  `Dockerfile`); `--blockprioritysize=0` in `main.ts` (block templates filled
+  by fee); translations in `startos/i18n/` and `startos/manifest/i18n.ts`
+  (Spanish, German, Polish and French, as in the hello-world template;
+  Start9-Community's copy has none); `startos/sdk.ts`, `.gitignore` and the
+  `Makefile` `ARCHES :=` synced to the hello-world template; `riscv` in the
+  Makefile `ARCHES` (BCHD is pure Go and builds for it); `current.ts` also
+  running the `0.22.2:3` migration; `check-upstream.yml` +
+  `scripts/auto-bump.sh` (daily upstream check; bumps the version, the source
+  archive's SHA-256 and, when `go.mod` needs it, the Go image; commits the bump
+  to `master` and dispatches Tag and Release; `tagAndRelease.yml` accepts that
+  dispatch); `dependabot.yml`; `session-link-guard.yml`; `archive/`; the
+  matching README notes.
