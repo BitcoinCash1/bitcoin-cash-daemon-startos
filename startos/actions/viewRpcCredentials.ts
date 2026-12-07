@@ -1,17 +1,15 @@
 import { sdk } from '../sdk'
 import { storeJson } from '../fileModels/store.json'
-import { rpcPort } from '../utils'
+import { Network, NETWORKS, networkPorts } from '../utils'
 import { i18n } from '../i18n'
 
-const { InputSpec, Value } = sdk
-
-export const viewRpcCredentials = sdk.Action.withInput(
+export const viewRpcCredentials = sdk.Action.withoutInput(
   'view-rpc-credentials',
 
   async ({ effects }) => ({
     name: i18n('View RPC Credentials'),
     description: i18n(
-      'View stored RPC credentials by name. Select a credential to see its username, password, and port.',
+      'Show the RPC username, password, and the RPC port of the network BCHD is running.',
     ),
     warning: null,
     allowedStatuses: 'any',
@@ -21,71 +19,48 @@ export const viewRpcCredentials = sdk.Action.withInput(
 
   async ({ effects }) => {
     const store = await storeJson.read().once()
-    const creds = store?.rpcCredentials ?? []
-
-    if (creds.length === 0) {
-      return InputSpec.of({
-        name: Value.select({
-          name: i18n('Credential'),
-          description: i18n('No credentials found. Generate one first.'),
-          values: { '': i18n('(none)') },
-          default: '',
-        }),
-      })
-    }
-
-    const values: Record<string, string> = {}
-    for (const c of creds) values[c.name] = c.name
-
-    return InputSpec.of({
-      name: Value.select({
-        name: i18n('Credential'),
-        description: i18n('Select a stored credential to view its details.'),
-        values,
-        default: creds[0]!.name,
-      }),
-    })
-  },
-
-  async ({ effects }) => {
-    const store = await storeJson.read().once()
-    const creds = store?.rpcCredentials ?? []
-    return { name: creds[0]?.name ?? '' }
-  },
-
-  async ({ effects, input }) => {
-    const store = await storeJson.read().once()
-    const creds = store?.rpcCredentials ?? []
-    const selected = creds.find((c) => c.name === input.name)
-
-    if (!selected) {
-      return {
-        version: '1' as const,
-        title: i18n('Credential Not Found'),
-        message: i18n('The selected credential was not found.'),
-        result: null,
-      }
-    }
-
-    const isDefault = creds[0]?.name === selected.name
+    const network: Network = NETWORKS.includes(store?.network as Network)
+      ? (store!.network as Network)
+      : 'mainnet'
 
     return {
       version: '1' as const,
-      title: i18n('RPC Credential: ${name}', { name: selected.name }),
-      message: [
-        isDefault
-          ? i18n('**Name:** ${name} (active)', { name: selected.name })
-          : i18n('**Name:** ${name}', { name: selected.name }),
-        i18n('**Username:** ${username}', { username: selected.username }),
-        i18n('**Password:** ${password}', { password: selected.password }),
-        i18n('**Port:** ${port}', { port: String(rpcPort) }),
-      ].join('\n'),
+      title: i18n('RPC Credentials'),
+      message: null,
       result: {
-        type: 'single' as const,
-        value: `${selected.username}:${selected.password}`,
-        copyable: true,
-        qr: false,
-        masked: true,
+        type: 'group' as const,
+        value: [
+          {
+            type: 'single' as const,
+            name: i18n('Username'),
+            description: null,
+            value: store?.rpcUser ?? 'bchd',
+            copyable: true,
+            qr: false,
+            masked: false,
+            launchable: false,
+          },
+          {
+            type: 'single' as const,
+            name: i18n('Password'),
+            description: null,
+            value: store?.rpcPassword ?? '',
+            copyable: true,
+            qr: false,
+            masked: true,
+            launchable: false,
+          },
+          {
+            type: 'single' as const,
+            name: i18n('Port'),
+            description: null,
+            value: String(networkPorts[network].rpc),
+            copyable: true,
+            qr: false,
+            masked: false,
+            launchable: false,
+          },
+        ],
       },
     }
   },

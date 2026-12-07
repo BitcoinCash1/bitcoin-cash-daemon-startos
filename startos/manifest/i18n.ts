@@ -23,13 +23,13 @@ export const long = {
 
 export const torDescription = {
   en_US:
-    'Enables Tor onion routing for anonymous peer-to-peer connections. When Tor is installed and running, BCHD automatically routes all connections through the Tor network for enhanced privacy.',
+    'Lets BCHD connect to .onion peers, and accept them on an onion address, while Tor Routing is on.',
   es_ES:
-    'Activa el enrutamiento onion de Tor para conexiones anónimas entre pares. Cuando Tor está instalado y en ejecución, BCHD enruta automáticamente todas las conexiones a través de la red Tor para una mayor privacidad.',
+    'Permite que BCHD se conecte a pares .onion, y que los acepte en una dirección onion, mientras el enrutamiento por Tor esté activado.',
   de_DE:
-    'Ermöglicht Tor-Onion-Routing für anonyme Peer-to-Peer-Verbindungen. Wenn Tor installiert ist und läuft, leitet BCHD alle Verbindungen automatisch über das Tor-Netzwerk, um die Privatsphäre zu verbessern.',
+    'Ermöglicht BCHD, sich mit .onion-Peers zu verbinden und sie über eine Onion-Adresse anzunehmen, solange Tor-Routing aktiv ist.',
   pl_PL:
-    'Włącza trasowanie cebulowe Tor dla anonimowych połączeń peer-to-peer. Gdy Tor jest zainstalowany i uruchomiony, BCHD automatycznie kieruje wszystkie połączenia przez sieć Tor, zapewniając większą prywatność.',
+    'Pozwala BCHD łączyć się z węzłami .onion i przyjmować je na adresie onion, gdy trasowanie przez Tor jest włączone.',
   fr_FR:
-    'Active le routage en oignon Tor pour des connexions pair à pair anonymes. Lorsque Tor est installé et en cours d’exécution, BCHD fait automatiquement passer toutes les connexions par le réseau Tor pour une meilleure confidentialité.',
+    'Permet à BCHD de se connecter à des pairs .onion, et de les accepter sur une adresse onion, tant que le routage Tor est activé.',
 }

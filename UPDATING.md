@@ -1,25 +1,32 @@
 # Updating the upstream version
 
-This package takes **BCHD** (Go BCH full node) from the official image,
-`ghcr.io/gcash/bchd:<tag>`, which upstream publishes for linux/amd64 and
-linux/arm64 on every release. riscv64, which upstream does not publish, and
-`gencerts` are compiled from the same tag in the `Dockerfile`.
+This package builds **BCHD** (Go BCH full node) from source in `Dockerfile`'s `bchd-build` stage.
 Upstream releases live at [github.com/gcash/bchd](https://github.com/gcash/bchd/releases).
 
 ## Determining the upstream version
 
 Check the latest tag on the [releases page](https://github.com/gcash/bchd/releases).
-The current pin is `ARG BCHD_VERSION=` in `Dockerfile`.
+The current pin is `ARG BCHD_VERSION=` in `Dockerfile`, with `ARG BCHD_SHA256=` the SHA-256 of that tag's source archive.
 
 ## Applying the bump
 
-The daily **Check Upstream** workflow does this automatically once the official
-image for the new tag is published. By hand:
+The daily **Check Upstream** workflow runs `scripts/auto-bump.sh`, which does all
+of this except the README and instructions references, and adds placeholder
+English release notes that the translations are then added to. By hand:
 
-1. Check `ghcr.io/gcash/bchd:v<new version>` exists for amd64 and arm64
-   (`docker manifest inspect`).
-2. Update `ARG BCHD_VERSION=v<new version>` in `Dockerfile`.
-3. Set `version` in `startos/versions/current.ts` to `<new version>:0` and rewrite
-   `releaseNotes`.
-4. Update version references in `README.md` and `instructions.md`.
-5. Push to `master` — `tagAndRelease` builds and releases.
+1. Update `ARG BCHD_VERSION=v<new version>` in `Dockerfile`.
+2. Update `ARG BCHD_SHA256=` to the new archive's SHA-256. Upstream publishes no checksums or
+   signatures for its source, so hash the exact archive the build downloads, and confirm it was cut
+   from the tag's commit:
+
+   ```sh
+   curl -fsSLo bchd.tar.gz https://github.com/gcash/bchd/archive/refs/tags/v<new version>.tar.gz
+   sha256sum bchd.tar.gz
+   zcat bchd.tar.gz | git get-tar-commit-id   # must match the commit below
+   git ls-remote https://github.com/gcash/bchd.git 'refs/tags/v<new version>*'   # the ^{} line, if any
+   ```
+3. If the new `go.mod` asks for a newer Go than the `golang:` build image, move the image to it.
+4. Set `version` in `startos/versions/current.ts` to `<new version>:0` and rewrite `releaseNotes`. If
+   the outgoing `current.ts` has an up migration, first keep it as `startos/versions/v<old version>.ts`
+   and add it to `startos/versions/index.ts`.
+5. Update version references in `README.md` and `instructions.md`.

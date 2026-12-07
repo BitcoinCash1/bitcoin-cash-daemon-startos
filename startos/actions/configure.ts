@@ -86,19 +86,21 @@ export const nodeSettings = sdk.Action.withInput(
       txindex: txindex ? 1 : 0,
       addrindex: addrindex ? 1 : 0,
       fastsync: fastsync ? 1 : 0,
-      grpclisten: input.grpcEnabled ? '0.0.0.0:8335' : '',
+      grpclisten: input.grpcEnabled ? ':8335' : '',
       nopeerbloomfilters: input.peerbloomfilters ? 0 : 1,
       nocfilters: input.cfindex ? 0 : 1,
       dbcachesize: input.dbcachesize,
       utxocachemaxsize: input.utxocachemaxsize,
       dbflushinterval: input.dbflushinterval,
     })
+    const pruneDepth =
+      input.prune && input.prune > 0 ? Math.max(input.prune, 288) : 0
     await storeJson.merge(effects, {
-      pruneDepth:
-        input.prune && input.prune > 0 ? Math.max(input.prune, 288) : 0,
+      pruneDepth,
       txindexCatchupPending,
       addrindexCatchupPending,
     })
+    if (pruneDepth !== (store?.pruneDepth ?? 0)) await effects.restart()
 
     if (fastSyncUsed && input.txindex) {
       return {

@@ -1,7 +1,7 @@
+import { T } from '@start9labs/start-sdk'
 import { sdk } from '../sdk'
 import { storeJson } from '../fileModels/store.json'
-import { Network, NETWORKS, networkPorts, rootDir } from '../utils'
-import { mainMounts } from '../mounts'
+import { Network, NETWORKS, networkPorts, rootDir, mainMounts } from '../utils'
 import { i18n } from '../i18n'
 
 type BchdInfo = {
@@ -44,9 +44,8 @@ export const runtimeInfo = sdk.Action.withoutInput(
       ? (store!.network as Network)
       : 'mainnet'
     const { rpc: rpcPort } = networkPorts[network]
-    const activeCred = store?.rpcCredentials?.[0]
-    const rpcUser = activeCred?.username ?? store?.rpcUser ?? 'bchd'
-    const rpcPassword = activeCred?.password ?? store?.rpcPassword ?? ''
+    const rpcUser = store?.rpcUser ?? 'bchd'
+    const rpcPassword = store?.rpcPassword ?? ''
 
     return sdk.SubContainer.withTemp(
       effects,
@@ -87,47 +86,77 @@ export const runtimeInfo = sdk.Action.withoutInput(
             ? JSON.parse(peersRes.stdout.toString())
             : null
 
-        const lines: string[] = []
+        const single = (
+          name: string,
+          description: string | null,
+          value: string,
+        ): T.ActionResultMember => ({
+          type: 'single',
+          name,
+          description,
+          value,
+          copyable: false,
+          qr: false,
+          masked: false,
+          launchable: false,
+        })
+
+        const value: T.ActionResultMember[] = []
         if (info) {
-          lines.push(
-            i18n('Version: ${version}', {
-              version:
-                info.version != null ? String(info.version) : i18n('unknown'),
-            }),
+          value.push(
+            single(
+              i18n('Version'),
+              null,
+              info.version != null ? String(info.version) : i18n('unknown'),
+            ),
           )
-          lines.push(
-            i18n('Protocol: ${protocol}', {
-              protocol:
-                info.protocolversion != null
-                  ? String(info.protocolversion)
-                  : i18n('unknown'),
-            }),
+          value.push(
+            single(
+              i18n('Protocol'),
+              null,
+              info.protocolversion != null
+                ? String(info.protocolversion)
+                : i18n('unknown'),
+            ),
           )
           if (info.relayfee != null)
-            lines.push(
-              i18n('Relay Fee: ${fee} BCH/kB', { fee: String(info.relayfee) }),
+            value.push(
+              single(
+                i18n('Relay Fee'),
+                i18n('The lowest fee rate this node relays transactions at'),
+                `${info.relayfee} BCH/kB`,
+              ),
             )
         }
         if (peers) {
           const inbound = peers.filter((p) => p.inbound).length
-          lines.push(
-            i18n('Connections: ${total} (in: ${inbound}, out: ${outbound})', {
-              total: String(peers.length),
-              inbound: String(inbound),
-              outbound: String(peers.length - inbound),
-            }),
+          value.push(
+            single(
+              i18n('Connections'),
+              i18n('Peers connected, inbound and outbound'),
+              i18n('${total} (in: ${inbound}, out: ${outbound})', {
+                total: String(peers.length),
+                inbound: String(inbound),
+                outbound: String(peers.length - inbound),
+              }),
+            ),
           )
         } else if (info?.connections != null) {
-          lines.push(
-            i18n('Connections: ${total}', { total: String(info.connections) }),
+          value.push(
+            single(
+              i18n('Connections'),
+              i18n('Peers connected, inbound and outbound'),
+              String(info.connections),
+            ),
           )
         }
         if (chain) {
-          lines.push(
-            i18n('Chain: ${kind} ${network}', {
-              kind: chain.pruned ? i18n('pruned') : i18n('archival'),
-              network,
-            }),
+          value.push(
+            single(
+              i18n('Chain'),
+              null,
+              `${chain.pruned ? i18n('pruned') : i18n('archival')} ${network}`,
+            ),
           )
           // `syncheight` is the best height BCHD's peers have offered. Not
           // `headers`, which it advances in step with `blocks`, and not
@@ -135,33 +164,33 @@ export const runtimeInfo = sdk.Action.withoutInput(
           const blocks = chain.blocks ?? 0
           const target = chain.syncheight ?? 0
           const vp = chain.verificationprogress ?? 0
-          lines.push(
-            i18n('Blocks: ${blocks} / ${target}', {
-              blocks: String(blocks),
-              target: String(target || (chain.headers ?? '?')),
-            }),
+          value.push(
+            single(
+              i18n('Blocks'),
+              i18n(
+                'Blocks verified, out of the best height peers have offered',
+              ),
+              `${blocks} / ${target || (chain.headers ?? '?')}`,
+            ),
           )
-          lines.push(
-            i18n('Sync: ${status}', {
-              status:
-                target > blocks
-                  ? `${(vp * 100).toFixed(2)}%`
-                  : i18n('Complete'),
-            }),
+          value.push(
+            single(
+              i18n('Sync'),
+              null,
+              target > blocks ? `${(vp * 100).toFixed(2)}%` : i18n('Complete'),
+            ),
           )
         }
 
         return {
           version: '1' as const,
           title: i18n('Node Runtime Info'),
-          message: null,
-          result: {
-            type: 'single' as const,
-            value: lines.join('\n'),
-            copyable: false,
-            qr: false,
-            masked: false,
-          },
+          message: value.length
+            ? null
+            : i18n(
+                'BCHD did not answer over RPC. Try again once its RPC health check passes.',
+              ),
+          result: { type: 'group' as const, value },
         }
       },
     )

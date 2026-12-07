@@ -7,10 +7,10 @@ import {
   networkPorts,
   rootDir,
   rpcPlaintextPort,
+  mainMounts,
 } from './utils'
 import { bchdConf } from './fileModels/bchd.conf'
 import { storeJson } from './fileModels/store.json'
-import { mainMounts } from './mounts'
 import { i18n } from './i18n'
 
 export { mainMounts }
@@ -26,17 +26,18 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const { rpc: rpcPort, peer: peerPort, grpc: grpcPort } = networkPorts[network]
   const netFlag = networkFlag[network]
   const netLabel = network.charAt(0).toUpperCase() + network.slice(1)
-  const activeCred = store?.rpcCredentials?.[0]
-  const rpcUser = activeCred?.username ?? store?.rpcUser ?? 'bchd'
-  const rpcPassword = activeCred?.password ?? store?.rpcPassword ?? ''
+  const rpcUser = store?.rpcUser ?? 'bchd'
+  const rpcPassword = store?.rpcPassword ?? ''
   const torEnabled = store?.torEnabled ?? true
 
   const grpcEnabled = (conf?.grpclisten ?? '') !== ''
-  const onlynetList = ((conf?.onlynet as string[] | undefined) ?? []).filter(
-    Boolean,
-  )
-  const onlynetActive = onlynetList.length > 0
-  const onionOnly = onlynetActive && onlynetList.every((n) => n === 'onion')
+  const onionOnly = store?.onionOnly ?? false
+  if (onionOnly && !torEnabled)
+    throw new Error(
+      i18n(
+        'Onion-Only Mode requires Tor Routing. Enable Tor Routing in RPC & Peers Settings before starting BCHD.',
+      ),
+    )
   const externalip = (store?.externalip ?? []).filter(Boolean)
 
   // Read and clear reindex flags
@@ -95,8 +96,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
     `--datadir=${rootDir}`,
     `--rpcuser=${rpcUser}`,
     `--rpcpass=${rpcPassword}`,
-    `--rpclisten=0.0.0.0:${rpcPort}`,
-    `--listen=0.0.0.0:${peerPort}`,
+    `--rpclisten=:${rpcPort}`,
+    `--listen=:${peerPort}`,
     // Fill block templates by fee from the first byte (no priority phase), so
     // low-fee and deep unconfirmed-chain transactions are not left out of
     // getblocktemplate. BCHD's default priority phase plus a 0-byte
@@ -106,11 +107,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   if (netFlag) {
     bchdArgs.push(netFlag)
-  }
-
-  // Apply onlynet restrictions only when explicitly narrowed from default-all.
-  for (const net of onlynetList) {
-    bchdArgs.push(`--onlynet=${net}`)
   }
 
   for (const ip of externalip) {
@@ -145,7 +141,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
   }
 
   if (grpcEnabled) {
-    bchdArgs.push(`--grpclisten=0.0.0.0:${grpcPort}`)
+    bchdArgs.push(`--grpclisten=:${grpcPort}`)
   }
 
   // Reindex chainstate (cleared from store above so it only applies once)
@@ -281,11 +277,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
       // never let log-emission break the health check
     }
   }
-
-  const excludedByOnlynet = () => ({
-    result: 'disabled' as const,
-    message: i18n('Excluded by onlynet'),
-  })
 
   return sdk.Daemons.of(effects)
     .addOneshot('nocow', {
@@ -554,7 +545,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             return {
               result: 'failure' as const,
               message: i18n(
-                'Invalid config: onlynet=onion requires Tor routing enabled',
+                'Invalid config: Onion-Only Mode requires Tor Routing',
               ),
             }
           if (!torEnabled)
@@ -572,8 +563,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
               result: 'disabled' as const,
               message: i18n('Tor is not running'),
             }
-          if (onlynetActive && !onlynetList.includes('onion'))
-            return excludedByOnlynet()
           return {
             result: 'success' as const,
             message: externalip.some((ip) => ip.includes('.onion'))
@@ -608,12 +597,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
       ready: {
         display: i18n('Clearnet'),
         fn: () => {
-          if (
-            onlynetActive &&
-            !onlynetList.includes('ipv4') &&
-            !onlynetList.includes('ipv6')
-          )
-            return excludedByOnlynet()
+          if (onionOnly)
+            return {
+              result: 'disabled' as const,
+              message: i18n(
+                'Onion-Only Mode: clearnet peers are reached through Tor',
+              ),
+            }
           return {
             result: 'success' as const,
             message: externalip.some((ip) => ip && !ip.includes('.onion'))
@@ -630,7 +620,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         command: [
           'sh',
           '-c',
-          `{ echo 'foreground = yes'; echo 'pid ='; echo 'debug = 0'; echo 'output = /dev/null'; echo 'syslog = no'; echo ''; echo '[rpc-plaintext]'; echo 'client = yes'; echo 'accept = 0.0.0.0:${rpcPlaintextPort}'; echo 'connect = 127.0.0.1:${rpcPort}'; echo 'verify = 0'; } > /tmp/stunnel-rpc.conf && exec stunnel4 /tmp/stunnel-rpc.conf >/dev/null 2>&1`,
+          `{ echo 'foreground = yes'; echo 'pid ='; echo 'debug = 0'; echo 'output = /dev/null'; echo 'syslog = no'; echo ''; echo '[rpc-plaintext]'; echo 'client = yes'; echo 'accept = :::${rpcPlaintextPort}'; echo 'socket = l:IPV6_V6ONLY=no'; echo 'connect = 127.0.0.1:${rpcPort}'; echo 'verify = 0'; } > /tmp/stunnel-rpc.conf && exec stunnel4 /tmp/stunnel-rpc.conf >/dev/null 2>&1`,
         ],
         sigtermTimeout: 5_000,
       },
