@@ -284,7 +284,7 @@ Downgrading from `0.22.2:3` to an earlier package is blocked: earlier packages c
 
 ## Upstream Updates
 
-`check-upstream.yml` looks for a new BCHD release daily. When one appears, `scripts/auto-bump.sh` checks that the release's source archive was cut from the tag's commit, pins its SHA-256 and the tag in the `Dockerfile` (moving the Go build image up if the release's `go.mod` needs it), sets `startos/versions/current.ts` to `<upstream>:0` (first keeping an outgoing `current.ts` that has an up migration as its own `versions/v<version>.ts`), commits the bump straight to `master`, and the workflow dispatches Tag and Release, which builds and publishes the new version. Package-only fixes bump the revision after the colon by hand.
+`check-upstream.yml` looks for a new BCHD release daily. When one appears, `scripts/auto-bump.sh` checks that the release's source archive was cut from the tag's commit, pins its SHA-256 and the tag in the `Dockerfile` (moving the Go build image up if the release's `go.mod` needs it), sets `startos/versions/current.ts` to `<upstream>:0` (first keeping an outgoing `current.ts` that has an up migration as its own `versions/v<version>.ts`), commits the bump to `master` with the write deploy key in `AUTO_BUMP_DEPLOY_KEY` (`scripts/with-deploy-key.sh`; the ruleset rejects a `GITHUB_TOKEN` push), and that push starts Tag and Release, which builds and publishes the new version. Package-only fixes bump the revision after the colon by hand.
 
 ---
 
