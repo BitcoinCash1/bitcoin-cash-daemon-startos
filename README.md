@@ -62,13 +62,12 @@ Two volumes: `main` holds the chain and everything else, and `public` holds only
 | `main`   | `/data`     | Blockchain, chainstate, indexes, config, credentials, TLS keys |
 | `public` | —           | `rpc/rpc.json`, for dependents to mount read-only              |
 
-| Path                       | Written by                 | Holds                                      |
-| -------------------------- | -------------------------- | ------------------------------------------ |
-| `bchd.conf`                | The package                | Node configuration                         |
-| `store.json`               | The package                | Package state: network, credentials, flags |
-| `rpc.cert` / `rpc.key`     | `gencerts`, on first start | The node's self-signed TLS certificate     |
-| `mainnet/`, `testnet3/`, … | BCHD                       | One data directory per network             |
-| `logs/<network>/`          | BCHD                       | The node's own logs                        |
+| Path                      | Written by                 | Holds                                      |
+| ------------------------- | -------------------------- | ------------------------------------------ |
+| `bchd.conf`               | The package                | Node configuration                         |
+| `store.json`              | The package                | Package state: network, credentials, flags |
+| `rpc.cert` / `rpc.key`    | `gencerts`, on first start | The node's self-signed TLS certificate     |
+| `mainnet/`, `testnet/`, … | BCHD                       | One data directory per network             |
 
 **Each network keeps its own directory**, so switching networks does not destroy the chain you already have — mainnet data survives a trip to chipnet and back.
 
@@ -250,13 +249,14 @@ Eight checks. Three probe the node, and five report on state that would otherwis
 
 ## Backups and Restore
 
-The `main` volume is copied, with three exclusions:
+The `main` volume is copied, with each network's data directory and `logs/` excluded:
 
-| Excluded      | Why                                            |
-| ------------- | ---------------------------------------------- |
-| `/blocks`     | Re-downloadable from the network, and enormous |
-| `/chainstate` | Derived from blocks                            |
-| `/peers.json` | Rediscovered from DNS seeds                    |
+| Excluded                                                         | Why                                                                     |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `/mainnet/`, `/testnet/`, `/testnet4/`, `/chipnet/`, `/regtest/` | The chain, indexes and peer list of each network, all rebuilt by a sync |
+| `/logs/`                                                         | Log output                                                              |
+
+BCHD names each network's data directory after the network, except testnet3, which it keeps in `testnet/`. It writes its logs inside the container, so `logs/` only exists on an install that once wrote them to the volume.
 
 So the backup is the **configuration**, not the chain: `bchd.conf`, `store.json` with its credentials and network selection, and the TLS certificate and key.
 
