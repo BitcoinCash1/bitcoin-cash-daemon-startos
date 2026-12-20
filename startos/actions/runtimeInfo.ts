@@ -53,20 +53,14 @@ export const runtimeInfo = sdk.Action.withoutInput(
       mainMounts,
       'runtime-info',
       async (sub) => {
-        // bchd emits a self-signed TLS cert; rpc.cert may not exist yet.
-        await sub.exec([
-          'sh',
-          '-c',
-          `test -f ${rootDir}/rpc.cert || gencerts --directory=${rootDir} --force`,
-        ])
-        // BCHD's native RPC is TLS-only, so `--notls` failed every call here
-        // and the action returned an empty body. Cert is the one above.
+        // BCHD's native RPC is TLS-only, serving a cert minted from the
+        // StartOS CA; verify against the root CA written at startup.
         const cliBase = [
           'bchctl',
           `--rpcserver=127.0.0.1:${rpcPort}`,
           `--rpcuser=${rpcUser}`,
           `--rpcpass=${rpcPassword}`,
-          `--rpccert=${rootDir}/rpc.cert`,
+          `--rpccert=${rootDir}/root-ca.pem`,
         ]
 
         const [infoRes, chainRes, peersRes] = await Promise.all([
