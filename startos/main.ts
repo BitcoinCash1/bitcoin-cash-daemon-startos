@@ -1,11 +1,15 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import { utils } from '@start9labs/start-sdk'
 import { sdk } from './sdk'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
 import {
   Network,
   NETWORKS,
   networkFlag,
+  grpcHostId,
   networkPorts,
   rootDir,
+  rpcHostId,
   rpcPlaintextPort,
   mainMounts,
 } from './utils'
@@ -175,14 +179,57 @@ export const main = sdk.setupMain(async ({ effects }) => {
     bchdArgs.push('--nopeerbloomfilters')
   }
 
-  // Enable native TLS on RPC and gRPC using the self-signed cert generated
-  // by `gencerts` in the nocow oneshot. BCHD otherwise emits:
-  //   [WRN] loadConfig: the --notls option is not recommended when binding
-  //   RPC to non localhost addresses: 0.0.0.0:<port>
-  // at every startup, because the StartOS container network requires binding
-  // to a non-loopback interface so the reverse proxy can reach it.
-  // The StartOS RPC and gRPC interfaces are declared as pass-through TLS so
-  // clients see https:// URLs all the way through.
+  // Mint RPC/gRPC TLS cert + key from the StartOS CA on every start so the
+  // certificate covers startos.internal, the bridge/container IPs, and every
+  // published binding address (excluding WAN IPv4, localhost and link-local).
+  const readBindingHostnames = async (hostId: string, internalPort: number) =>
+    sdk.host
+      .getOwn(effects, hostId, (host) =>
+        host
+          ? utils
+              .filledAddress(host, {
+                hostId,
+                internalPort,
+                username: null,
+                scheme: null,
+                sslScheme: null,
+                suffix: '',
+              })
+              .matchesAny([
+                { visibility: 'private' },
+                { exclude: { kind: 'ipv4' } },
+              ])
+              .filter({ exclude: { kind: ['localhost', 'link-local'] } })
+              .hostnames.map((h) => h.hostname)
+          : [],
+      )
+      .const()
+
+  const rpcServed = await readBindingHostnames(rpcHostId, rpcPort)
+  const grpcServed = grpcEnabled
+    ? await readBindingHostnames(grpcHostId, grpcPort)
+    : []
+  const hostnames = Array.from(
+    new Set([
+      'startos.internal',
+      await sdk.getContainerIp(effects).const(),
+      '127.0.0.1',
+      await sdk.getOsIp(effects),
+      ...rpcServed,
+      ...grpcServed,
+    ]),
+  )
+  const tlsCert = (
+    await sdk.getSslCertificate(effects, hostnames).const()
+  ).join('')
+  const tlsKey = await sdk.getSslKey(effects, { hostnames })
+  const rootCa = await sdk.getRootCa(effects)
+  const volumeDir = '/media/startos/volumes/main'
+  await mkdir(volumeDir, { recursive: true })
+  await writeFile(`${volumeDir}/rpc.cert`, tlsCert)
+  await writeFile(`${volumeDir}/rpc.key`, tlsKey, { mode: 0o600 })
+  await writeFile(`${volumeDir}/root-ca.pem`, rootCa)
+
   bchdArgs.push(`--rpccert=${rootDir}/rpc.cert`)
   bchdArgs.push(`--rpckey=${rootDir}/rpc.key`)
 
@@ -204,14 +251,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
   )
 
   async function rpc(...args: string[]) {
-    // RPC now runs under TLS with a self-signed cert; point bchctl at that
-    // cert so verification succeeds for internal health-check calls.
+    // RPC runs under TLS chaining to the StartOS root CA; trust that root.
     return bchdSub.exec([
       'bchctl',
       `--rpcserver=127.0.0.1:${rpcPort}`,
       `--rpcuser=${rpcUser}`,
       `--rpcpass=${rpcPassword}`,
-      `--rpccert=${rootDir}/rpc.cert`,
+      `--rpccert=${rootDir}/root-ca.pem`,
       ...args,
     ])
   }
@@ -302,13 +348,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
                 `nocow: chattr not applied for ${rootDir}; continuing startup`,
               )
             }
-            // Generate TLS certs if missing (BCHD requires them for the P2P
-            // listener even when --notls is set for RPC).
-            await bchdSub.exec([
-              'sh',
-              '-c',
-              `test -f ${rootDir}/rpc.cert || gencerts --directory=${rootDir} --force`,
-            ])
             // Strip any legacy `externalip[]=` lines from bchd.conf. BCHD
             // rejects these at config parse; we now pass --externalip via CLI
             // from the list maintained in store.json by watchHosts.

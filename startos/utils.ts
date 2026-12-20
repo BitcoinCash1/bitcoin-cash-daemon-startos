@@ -20,6 +20,17 @@ export const networkPorts: Record<
   regtest: { rpc: 18444, peer: 18445, grpc: 18446 },
 }
 
+// The directory BCHD keeps a network's data in, under the data directory (and
+// its logs under the log directory). It is the network's name, except for
+// testnet3, which BCHD keeps in testnet/ (netName in BCHD's params.go).
+export const networkDataDir: Record<Network, string> = {
+  mainnet: 'mainnet',
+  testnet3: 'testnet',
+  testnet4: 'testnet4',
+  chipnet: 'chipnet',
+  regtest: 'regtest',
+}
+
 export const networkFlag: Record<Network, string | null> = {
   mainnet: null,
   testnet3: '--testnet',
