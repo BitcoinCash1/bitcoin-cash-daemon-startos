@@ -219,7 +219,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
       ...grpcServed,
     ]),
   )
-  const tlsCert = (await sdk.getSslCertificate(effects, hostnames).const()).join('')
+  const tlsCert = (
+    await sdk.getSslCertificate(effects, hostnames).const()
+  ).join('')
   const tlsKey = await sdk.getSslKey(effects, { hostnames })
   const rootCa = await sdk.getRootCa(effects)
   const volumeDir = '/media/startos/volumes/main'
