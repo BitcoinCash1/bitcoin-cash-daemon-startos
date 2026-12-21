@@ -210,10 +210,29 @@ export const main = sdk.setupMain(async ({ effects }) => {
       ...grpcServed,
     ]),
   )
-  const tlsCert = (
-    await sdk.getSslCertificate(effects, hostnames).const()
-  ).join('')
-  const tlsKey = await sdk.getSslKey(effects, { hostnames })
+  // StartOS 0.4.3+ knows the bridge name startos.internal as a SAN; 0.4.2
+  // rejects it as an unknown hostname. Fall back to the bridge/OS IP already
+  // in the set so the package keeps working on 0.4.2.
+  const mintTls = async (
+    names: string[],
+  ): Promise<{ cert: string; key: string }> => {
+    try {
+      const cert = (await sdk.getSslCertificate(effects, names).const()).join(
+        '',
+      )
+      const key = await sdk.getSslKey(effects, { hostnames: names })
+      return { cert, key }
+    } catch (err) {
+      if (
+        names.includes('startos.internal') &&
+        /unknown hostname: startos\.internal/.test(String(err))
+      ) {
+        return mintTls(names.filter((name) => name !== 'startos.internal'))
+      }
+      throw err
+    }
+  }
+  const { cert: tlsCert, key: tlsKey } = await mintTls(hostnames)
   const rootCa = await sdk.getRootCa(effects)
   const volumeDir = '/media/startos/volumes/main'
   await mkdir(volumeDir, { recursive: true })

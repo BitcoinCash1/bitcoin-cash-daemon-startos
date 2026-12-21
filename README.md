@@ -61,13 +61,13 @@ Two volumes: `main` holds the chain and everything else, and `public` holds only
 | `main`   | `/data`     | Blockchain, chainstate, indexes, config, credentials, TLS keys |
 | `public` | —           | `rpc/rpc.json`, for dependents to mount read-only              |
 
-| Path                      | Written by                 | Holds                                      |
-| ------------------------- | -------------------------- | ------------------------------------------ |
-| `bchd.conf`               | The package                | Node configuration                         |
-| `store.json`              | The package                | Package state: network, credentials, flags |
-| `rpc.cert` / `rpc.key`    | StartOS CA, every start    | TLS certificate and key for RPC and gRPC    |
-| `root-ca.pem`             | StartOS, every start       | Root CA copy used by `bchctl` to verify RPC |
-| `mainnet/`, `testnet/`, … | BCHD                       | One data directory per network             |
+| Path                      | Written by              | Holds                                       |
+| ------------------------- | ----------------------- | ------------------------------------------- |
+| `bchd.conf`               | The package             | Node configuration                          |
+| `store.json`              | The package             | Package state: network, credentials, flags  |
+| `rpc.cert` / `rpc.key`    | StartOS CA, every start | TLS certificate and key for RPC and gRPC    |
+| `root-ca.pem`             | StartOS, every start    | Root CA copy used by `bchctl` to verify RPC |
+| `mainnet/`, `testnet/`, … | BCHD                    | One data directory per network              |
 
 **Each network keeps its own directory**, so switching networks does not destroy the chain you already have — mainnet data survives a trip to chipnet and back.
 
@@ -91,7 +91,7 @@ INI values come back as **strings**, which the model normalizes: `"0"`/`"1"`/`"t
 
 **`rpc/rpc.json`** on the `public` volume is a copy of four `store.json` fields — `network`, `fullySynced`, `rpcUser`, `rpcPassword` — kept current by an init handler that watches `store.json`. Dependents (Fulcrum BCH, BCH Explorer, the mining pools) mount `public`'s `rpc/` read-only to learn the chain and the login, so they never see `main`.
 
-`rpc.cert`, `rpc.key` and `root-ca.pem` are generated, not modelled. They are written on every start: the certificate and key are minted from the StartOS CA and cover `startos.internal`, the container and OS IPs, and every published binding address; `root-ca.pem` is the StartOS root CA copy used by `bchctl`. Clients that previously pinned BCHD's old self-signed certificate must trust the StartOS root CA instead.
+`rpc.cert`, `rpc.key` and `root-ca.pem` are generated, not modelled. They are written on every start: the certificate and key are minted from the StartOS CA and cover `startos.internal` (on StartOS versions that accept that SAN; on 0.4.2 the bridge OS IP is used instead), the container and OS IPs, and every published binding address; `root-ca.pem` is the StartOS root CA copy used by `bchctl`. Clients that previously pinned BCHD's old self-signed certificate must trust the StartOS root CA instead.
 
 **Legacy `externalip[]=` lines are stripped from `bchd.conf` at every start.** BCHD rejects them at config-parse time; external addresses are passed as flags from `store.json` instead. This is repair of an older layout, not a live feature.
 
