@@ -1,5 +1,5 @@
 import { sdk } from '../sdk'
-import { rootDir } from '../utils'
+import { networkDataDir, rootDir } from '../utils'
 import { storeJson } from '../fileModels/store.json'
 
 const { InputSpec, Value } = sdk
@@ -23,7 +23,8 @@ const deleteSpec = InputSpec.of({
 })
 
 function pathsFor(network: 'testnet3' | 'testnet4' | 'chipnet' | 'regtest') {
-  return [`${rootDir}/${network}`, `${rootDir}/logs/${network}`]
+  const dir = networkDataDir[network]
+  return [`${rootDir}/${dir}`, `${rootDir}/logs/${dir}`]
 }
 
 export const deleteTestNetworkData = sdk.Action.withInput(
