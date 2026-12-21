@@ -34,7 +34,7 @@ sync to complete before becoming fully operational.
 ## RPC access
 
 The JSON-RPC API listens on **port 8332** (TLS). External wallets and apps that
-support self-signed TLS certificates point to this port.
+trust the StartOS root CA point to this port.
 
 For mining software (ASICSeer, EloPool, ckpool) that has no TLS library, the
 **RPC Plaintext Proxy** at **port 8334** (plain HTTP via stunnel) forwards all
@@ -103,5 +103,8 @@ If you publish the **Peer** interface through StartTunnel to keep your home IP p
   Block and chainstate data re-sync after a restore.
 - Shutdown can take up to 5 minutes while the database flushes; let it finish rather
   than force-stopping.
-- The RPC and gRPC ports use a self-signed certificate. A client that verifies TLS
-  must be told to trust it, or to skip verification.
+- The RPC and gRPC ports use certificates minted from the StartOS CA on every
+  start. A client that verifies TLS must trust the StartOS root CA, or skip
+  verification. If you previously imported or pinned BCHD's old self-signed
+  `rpc.cert`, replace it with the StartOS root CA; the old certificate is no
+  longer used.

@@ -48,7 +48,7 @@ One image, built here from the upstream release tag's source archive, which must
 | `node-sub`    | The `bchd` daemon — the one to `attach` to, and where `bchctl` lives |
 | `stunnel-sub` | The plaintext RPC proxy                                              |
 
-The image also ships `bchctl` and `gencerts`, which the package uses for its health checks and for generating the node's TLS certificate.
+The image also ships `bchctl`, which the package uses for its health checks. TLS certificates are minted from the StartOS CA on every start.
 
 **Almost nothing is read from the config file at run time.** `bchd.conf` is where settings are _stored_, but `main.ts` reads it and passes the result as command-line flags, so the effective configuration is always what the package assembled at start — not whatever a hand edit put in the file.
 
@@ -65,7 +65,8 @@ Two volumes: `main` holds the chain and everything else, and `public` holds only
 | ------------------------- | -------------------------- | ------------------------------------------ |
 | `bchd.conf`               | The package                | Node configuration                         |
 | `store.json`              | The package                | Package state: network, credentials, flags |
-| `rpc.cert` / `rpc.key`    | `gencerts`, on first start | The node's self-signed TLS certificate     |
+| `rpc.cert` / `rpc.key`    | StartOS CA, every start    | TLS certificate and key for RPC and gRPC    |
+| `root-ca.pem`             | StartOS, every start       | Root CA copy used by `bchctl` to verify RPC |
 | `mainnet/`, `testnet/`, … | BCHD                       | One data directory per network             |
 
 **Each network keeps its own directory**, so switching networks does not destroy the chain you already have — mainnet data survives a trip to chipnet and back.
@@ -90,7 +91,7 @@ INI values come back as **strings**, which the model normalizes: `"0"`/`"1"`/`"t
 
 **`rpc/rpc.json`** on the `public` volume is a copy of four `store.json` fields — `network`, `fullySynced`, `rpcUser`, `rpcPassword` — kept current by an init handler that watches `store.json`. Dependents (Fulcrum BCH, BCH Explorer, the mining pools) mount `public`'s `rpc/` read-only to learn the chain and the login, so they never see `main`.
 
-`rpc.cert` and `rpc.key` are generated, not modelled. They are created on first start only if absent, so they persist across restarts and travel in the backup — a client that pinned the certificate keeps working.
+`rpc.cert`, `rpc.key` and `root-ca.pem` are generated, not modelled. They are written on every start: the certificate and key are minted from the StartOS CA and cover `startos.internal`, the container and OS IPs, and every published binding address; `root-ca.pem` is the StartOS root CA copy used by `bchctl`. Clients that previously pinned BCHD's old self-signed certificate must trust the StartOS root CA instead.
 
 **Legacy `externalip[]=` lines are stripped from `bchd.conf` at every start.** BCHD rejects them at config-parse time; external addresses are passed as flags from `store.json` instead. This is repair of an older layout, not a live feature.
 
@@ -128,7 +129,7 @@ Four interfaces, and their ports move with the selected network.
 
 The plaintext proxy's port does **not** move with the network; it is always 8334.
 
-**RPC and gRPC are declared as pass-through TLS**, not as HTTP. BCHD terminates TLS itself with its own self-signed certificate, and StartOS forwards raw TLS to it rather than proxying HTTP. Declaring them as HTTP made the reverse proxy probe the backend every half minute, filling the log with handshake errors and breaking gRPC forwarding outright. A client must therefore trust the self-signed certificate or skip verification.
+**RPC and gRPC are declared as pass-through TLS**, not as HTTP. BCHD terminates TLS itself with a certificate minted from the StartOS CA on every start, and StartOS forwards raw TLS to it rather than proxying HTTP. Declaring them as HTTP made the reverse proxy probe the backend every half minute, filling the log with handshake errors and breaking gRPC forwarding outright. Clients that trust the StartOS root CA validate the certificate directly; other clients must install that root CA or skip verification.
 
 **The plaintext proxy exists for one reason.** ckpool-lineage mining software — asicseer-pool, ckpool — has no TLS library at all and can only speak plain HTTP JSON-RPC. The proxy accepts plaintext and forwards it to BCHD's TLS RPC over loopback inside the service, so TLS is never actually absent on BCHD's side; it just terminates one hop earlier. When upstream miners gain TLS, this daemon and its interface go away together.
 
@@ -138,7 +139,7 @@ The gRPC interface is exported only when gRPC is enabled, so its absence from th
 
 Install seeds `bchd.conf`, generates a random RPC password for the username `bchd`, and turns Tor routing on. There is no task and no wizard; the node starts syncing mainnet immediately.
 
-Start-up runs a oneshot first: it creates the data directory, applies the NoCOW attribute, generates the TLS certificate if it is missing, and strips any legacy external-IP lines. The node then starts, followed by the plaintext proxy.
+Start-up runs a oneshot first: it creates the data directory, applies the NoCOW attribute, mints the RPC/gRPC TLS certificate and key from the StartOS CA, writes the root CA copy for `bchctl`, and strips any legacy external-IP lines. The node then starts, followed by the plaintext proxy.
 
 **Initial sync is the long part**, and two settings decide how long. The defaults — transaction index on, Fast Sync off — give a complete, useful node that takes a day or two on mainnet. The alternatives are covered under [Actions](#actions), and one of them is irreversible.
 
@@ -255,13 +256,13 @@ The `main` volume is copied, with each network's data directory and `logs/` excl
 
 BCHD names each network's data directory after the network, except testnet3, which it keeps in `testnet/`. It writes its logs inside the container, so `logs/` only exists on an install that once wrote them to the volume.
 
-So the backup is the **configuration**, not the chain: `bchd.conf`, `store.json` with its credentials and network selection, and the TLS certificate and key.
+So the backup is the **configuration**, not the chain: `bchd.conf`, `store.json` with its credentials and network selection, and the TLS files (`rpc.cert`, `rpc.key`, `root-ca.pem`), which are re-minted from the StartOS CA on start.
 
 The `public` volume is not backed up: it is rewritten from `store.json` on every init, restore included.
 
 **A restored node re-syncs from scratch.** That is the deliberate trade — a backup measured in kilobytes instead of hundreds of gigabytes, at the cost of a full initial sync after a restore. Anything depending on this node's RPC will be unusable until that sync completes.
 
-The TLS certificate surviving is what stops a restore from breaking clients that pinned it, and the RPC credentials surviving is what stops dependent packages from needing reconfiguration.
+The RPC credentials surviving is what stops dependent packages from needing reconfiguration; the TLS files are re-minted from the StartOS CA on every start, so clients should trust the StartOS root CA rather than pinning a leaf certificate.
 
 ## Limitations and Differences
 
@@ -270,7 +271,7 @@ Downgrading from `0.22.2:3` to an earlier package is blocked: earlier packages c
 1. **No Double Spend Proof.** BCHD does not implement DSP relay. Mining operations that need it want Bitcoin Cash Node or Flowee instead.
 2. **Fast Sync is a one-way door.** Using it permanently prevents the Transaction Index on that data directory; recovering means deleting all mainnet data and re-syncing.
 3. **The Address Index is impractically slow.** It is off by default and should stay off unless something queries addresses from BCHD directly.
-4. **RPC and gRPC use a self-signed certificate.** Clients must trust it or skip verification.
+4. **RPC and gRPC use certificates minted from the StartOS CA.** Clients must trust the StartOS root CA or skip verification; certificates pinned from older releases must be replaced with the root CA.
 5. **The plaintext RPC proxy is a StartOS-only workaround** for mining software with no TLS support, and will be removed when upstream no longer needs it.
 6. **Blockchain data is not backed up**, by design.
 7. **I2P is not implemented.** The health check reports it as permanently disabled.
@@ -297,7 +298,7 @@ file_models:
   - bchd.conf
   - store.json
   - rpc.json
-  # rpc.cert / rpc.key are generated on first start, not modelled
+  # rpc.cert / rpc.key / root-ca.pem are minted from the StartOS CA on every start, not modelled
 startos_managed_env_vars: [] # every setting is passed as a bchd flag
 dependencies:
   - tor # required only while Tor routing is enabled; kind: running

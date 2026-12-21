@@ -29,7 +29,7 @@ sync to complete before becoming fully operational.
 ## RPC access
 
 The JSON-RPC API listens on **port 8332** (TLS). External wallets and apps that
-support self-signed TLS certificates point to this port.
+trust the StartOS root CA point to this port.
 
 For mining software (ASICSeer, EloPool, ckpool) that has no TLS library, the
 **RPC Plaintext Proxy** at **port 8334** (plain HTTP via stunnel) forwards all
