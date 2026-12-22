@@ -69,20 +69,25 @@ export const main = sdk.setupMain(async ({ effects }) => {
     )
   }
 
-  // Tor SOCKS over the bridge. The bridge address only changes when tor's
-  // binding does — with the 9050 fallback it stays constant across tor
-  // install/update/uninstall, so this .const() never restarts BCHD unless tor
-  // lands on a different port (then one healing restart). A dead bridge address
-  // is just connection-refused, so the Tor flags are safe to pass whenever the
-  // user has Tor routing enabled, even before Tor is installed.
-  const torSocks = await sdk.host
-    .getBridgeAddress(effects, {
-      packageId: 'tor',
-      hostId: socksHostId,
-      internalPort: socksPort,
-      fallbackPort: socksPort,
-    })
-    .const()
+  // Tor SOCKS over the bridge. Only the port is watched: with the 9050 fallback
+  // it stays constant across tor install/update/uninstall, while the bridge host
+  // differs between the tor binding and the fallback, and that alone must not
+  // restart BCHD. A dead address is just connection-refused, so the Tor flags
+  // are safe to pass whenever the user has Tor routing enabled, even before Tor
+  // is installed.
+  const torPort = await utils.Watchable.combine(
+    effects,
+    [
+      sdk.host.getBridgeAddress(effects, {
+        packageId: 'tor',
+        hostId: socksHostId,
+        internalPort: socksPort,
+        fallbackPort: socksPort,
+      }),
+    ],
+    ([address]) => new URL(`socks5://${address}`).port,
+  ).const()
+  const torSocks = `${await sdk.getOsIp(effects)}:${torPort}`
 
   // Track Tor install/run state dynamically for the health check (no restart).
   // Registered unconditionally so it arms and heals regardless of start order.
@@ -213,19 +218,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
       ...grpcServed,
     ]),
   )
-  async function mintTls(names: string[]) {
-    const cert = (await sdk.getSslCertificate(effects, names).const()).join('')
-    const key = await sdk.getSslKey(effects, { hostnames: names })
-    return { cert, key }
-  }
-
-  // StartOS 0.4.2 rejects startos.internal as a certificate name.
-  const { cert: tlsCert, key: tlsKey } = await mintTls(hostnames).catch(
-    (err: unknown) => {
-      if (!/unknown hostname: startos\.internal/.test(String(err))) throw err
-      return mintTls(hostnames.filter((name) => name !== 'startos.internal'))
-    },
-  )
+  const tlsCert = (
+    await sdk.getSslCertificate(effects, hostnames).const()
+  ).join('')
+  const tlsKey = await sdk.getSslKey(effects, { hostnames })
   const rootCa = await sdk.getRootCa(effects)
   const volumeDir = '/media/startos/volumes/main'
   await mkdir(volumeDir, { recursive: true })
