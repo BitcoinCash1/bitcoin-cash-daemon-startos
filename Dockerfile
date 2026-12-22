@@ -34,7 +34,8 @@ RUN apt-get update && \
         ca-certificates \
         netcat-openbsd \
         e2fsprogs \
-        stunnel4 && \
+        stunnel4 \
+        util-linux && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --from=bchd-build /usr/local/bin/bchd /usr/local/bin/

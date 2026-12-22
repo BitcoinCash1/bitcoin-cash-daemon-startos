@@ -75,8 +75,8 @@ Two settings under **Node Settings** are worth reading before you change them:
 
 - **Reindex Chainstate** — rebuild only the UTXO set from the blocks you already have. Use it if the chainstate is corrupted but the blocks are intact; it restarts the node and takes hours.
 - **Delete Peer List** — forget cached peers and rediscover from DNS seeds. The service must be stopped.
-- **Delete Test Network Data** — wipe data for test networks you no longer need. The network currently in use cannot be deleted; switch away first.
-- **Delete Mainnet Data** — delete the mainnet blockchain entirely and start over. Configuration and credentials are kept. This is the way to recover the transaction index after using Fast Sync.
+- **Delete Test Network Data** — wipe data for test networks you no longer need. Switch away from a test network before deleting it, and stop BCHD before running this action.
+- **Delete Mainnet Data** — stop BCHD, then delete the mainnet blockchain and start over. Configuration and credentials are kept. This is the way to recover the transaction index after using Fast Sync.
 - **Node Info** — live version, network, connection count, block height, and sync progress.
 
 ## Ports
@@ -103,8 +103,4 @@ If you publish the **Peer** interface through StartTunnel to keep your home IP p
   Block and chainstate data re-sync after a restore.
 - Shutdown can take up to 5 minutes while the database flushes; let it finish rather
   than force-stopping.
-- The RPC and gRPC ports use certificates minted from the StartOS CA on every
-  start. A client that verifies TLS must trust the StartOS root CA, or skip
-  verification. If you previously imported or pinned BCHD's old self-signed
-  `rpc.cert`, replace it with the StartOS root CA; the old certificate is no
-  longer used.
+- Configure RPC and gRPC clients to trust your server's StartOS root CA.

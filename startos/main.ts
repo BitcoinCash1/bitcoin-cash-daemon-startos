@@ -3,6 +3,7 @@ import { utils } from '@start9labs/start-sdk'
 import { sdk } from './sdk'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
 import {
+  bchctlArgs,
   Network,
   NETWORKS,
   networkFlag,
@@ -11,7 +12,9 @@ import {
   rootDir,
   rpcHostId,
   rpcPlaintextPort,
+  rpcRootCaFile,
   mainMounts,
+  withDataLock,
 } from './utils'
 import { bchdConf } from './fileModels/bchd.conf'
 import { storeJson } from './fileModels/store.json'
@@ -210,35 +213,25 @@ export const main = sdk.setupMain(async ({ effects }) => {
       ...grpcServed,
     ]),
   )
-  // StartOS 0.4.3+ knows the bridge name startos.internal as a SAN; 0.4.2
-  // rejects it as an unknown hostname. Fall back to the bridge/OS IP already
-  // in the set so the package keeps working on 0.4.2.
-  const mintTls = async (
-    names: string[],
-  ): Promise<{ cert: string; key: string }> => {
-    try {
-      const cert = (await sdk.getSslCertificate(effects, names).const()).join(
-        '',
-      )
-      const key = await sdk.getSslKey(effects, { hostnames: names })
-      return { cert, key }
-    } catch (err) {
-      if (
-        names.includes('startos.internal') &&
-        /unknown hostname: startos\.internal/.test(String(err))
-      ) {
-        return mintTls(names.filter((name) => name !== 'startos.internal'))
-      }
-      throw err
-    }
+  async function mintTls(names: string[]) {
+    const cert = (await sdk.getSslCertificate(effects, names).const()).join('')
+    const key = await sdk.getSslKey(effects, { hostnames: names })
+    return { cert, key }
   }
-  const { cert: tlsCert, key: tlsKey } = await mintTls(hostnames)
+
+  // StartOS 0.4.2 rejects startos.internal as a certificate name.
+  const { cert: tlsCert, key: tlsKey } = await mintTls(hostnames).catch(
+    (err: unknown) => {
+      if (!/unknown hostname: startos\.internal/.test(String(err))) throw err
+      return mintTls(hostnames.filter((name) => name !== 'startos.internal'))
+    },
+  )
   const rootCa = await sdk.getRootCa(effects)
   const volumeDir = '/media/startos/volumes/main'
   await mkdir(volumeDir, { recursive: true })
   await writeFile(`${volumeDir}/rpc.cert`, tlsCert)
   await writeFile(`${volumeDir}/rpc.key`, tlsKey, { mode: 0o600 })
-  await writeFile(`${volumeDir}/root-ca.pem`, rootCa)
+  await writeFile(`${volumeDir}/${rpcRootCaFile}`, rootCa)
 
   bchdArgs.push(`--rpccert=${rootDir}/rpc.cert`)
   bchdArgs.push(`--rpckey=${rootDir}/rpc.key`)
@@ -260,16 +253,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
     'stunnel-sub',
   )
 
+  const rpcArgs = bchctlArgs(rpcPort, rpcUser, rpcPassword)
   async function rpc(...args: string[]) {
-    // RPC runs under TLS chaining to the StartOS root CA; trust that root.
-    return bchdSub.exec([
-      'bchctl',
-      `--rpcserver=127.0.0.1:${rpcPort}`,
-      `--rpcuser=${rpcUser}`,
-      `--rpcpass=${rpcPassword}`,
-      `--rpccert=${rootDir}/root-ca.pem`,
-      ...args,
-    ])
+    return bchdSub.exec([...rpcArgs, ...args])
   }
 
   async function rpcWithRetry(...args: string[]) {
@@ -376,7 +362,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addDaemon('primary', {
       subcontainer: bchdSub,
       exec: {
-        command: ['bchd', ...bchdArgs],
+        command: withDataLock('bchd', ...bchdArgs),
         sigtermTimeout: 300_000,
       },
       ready: {
