@@ -238,7 +238,7 @@ Eight checks. Three probe the node, and five report on state that would otherwis
 | `clearnet`         | "Clearnet"            | Onion-Only Mode plus advertised addresses      |
 | `i2p`              | "I2P"                 | Always disabled — not implemented              |
 
-**"Blockchain Sync" compares against `syncheight`, not `initialblockdownload`.** BCHD does not publish the latter, and reading it returned undefined — which made the node report Synced at any height. It also cannot use `headers`, because BCHD advances that in lockstep with `blocks`. A node with no peers reports `syncheight` 0, which is treated as "no information" rather than as being caught up; regtest is permanently in that state.
+**"Blockchain Sync" compares against `syncheight`, not `initialblockdownload`.** BCHD does not publish the latter, and reading it returned undefined — which made the node report Synced at any height. It also cannot use `headers`, because BCHD advances that in lockstep with `blocks`. A node with no peers reports `syncheight` 0, so the check stays on "No peers connected" until one connects; regtest never has any and counts as synced.
 
 **The gRPC and plaintext-proxy checks read `/proc` rather than opening a socket.** Both ports are TLS-terminating, and a bare TCP probe that connects and closes without a handshake makes the server log a handshake error every poll. Reading the kernel's socket table is zero-touch.
 

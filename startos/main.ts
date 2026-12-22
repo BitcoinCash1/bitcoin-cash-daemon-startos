@@ -450,9 +450,16 @@ export const main = sdk.setupMain(async ({ effects }) => {
               verificationprogress?: number
               pruned?: boolean
             }
-            // A node with no peers reports syncheight 0, which is not evidence
-            // of being behind — regtest never has any.
-            if ((info.syncheight ?? 0) > info.blocks) {
+            const syncHeight = info.syncheight ?? 0
+            // Without a peer BCHD reports 0, which says nothing about being
+            // caught up. Regtest never has any.
+            if (syncHeight === 0 && network !== 'regtest') {
+              return {
+                message: i18n('No peers connected — node may be starting up'),
+                result: 'loading',
+              }
+            }
+            if (syncHeight > info.blocks) {
               const pct = ((info.verificationprogress ?? 0) * 100).toFixed(2)
               return {
                 message: i18n('Syncing blocks... ${pct}% (${netLabel})', {
