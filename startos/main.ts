@@ -4,6 +4,8 @@ import { sdk } from './sdk'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
 import {
   bchctlArgs,
+  BlockchainInfo,
+  blockchainSyncStatus,
   Network,
   NETWORKS,
   networkFlag,
@@ -14,6 +16,7 @@ import {
   rpcPlaintextPort,
   rpcRootCaFile,
   mainMounts,
+  waitingForSyncTarget,
   withDataLock,
 } from './utils'
 import { bchdConf } from './fileModels/bchd.conf'
@@ -410,41 +413,23 @@ export const main = sdk.setupMain(async ({ effects }) => {
       ready: {
         display: 'Blockchain Sync',
         fn: async () => {
-          // (Per-index rebuild progress is emitted from the primary daemon's
-          // ready poll, which runs during the catch-up while RPC is down.)
-
-          // BCHD publishes no `initialblockdownload`, so testing it read
-          // undefined and reported Synced at any height. `syncheight` is its
-          // own field for the best height its peers have offered; `headers` is
-          // not usable — BCHD advances that in step with `blocks`.
           try {
             const res = await rpcWithRetry('getblockchaininfo')
             if (res.exitCode !== 0)
               return { message: 'Waiting for sync info', result: 'loading' }
-            const info = JSON.parse(res.stdout.toString()) as {
-              blocks: number
-              syncheight?: number
-              verificationprogress?: number
-              pruned?: boolean
+            const info = JSON.parse(res.stdout.toString()) as BlockchainInfo
+            const sync = blockchainSyncStatus(network, info)
+            if (sync.state === 'waiting') {
+              return { message: waitingForSyncTarget, result: 'loading' }
             }
-            const syncHeight = info.syncheight ?? 0
-            // Without a peer BCHD reports 0, which says nothing about being
-            // caught up. Regtest never has any.
-            if (syncHeight === 0 && network !== 'regtest') {
+            if (sync.state === 'syncing') {
               return {
-                message: 'No peers connected — node may be starting up',
-                result: 'loading',
-              }
-            }
-            if (syncHeight > info.blocks) {
-              const pct = ((info.verificationprogress ?? 0) * 100).toFixed(2)
-              return {
-                message: `Syncing blocks... ${pct}% (${netLabel})`,
+                message: `Syncing blocks... ${sync.percent} (${netLabel})`,
                 result: 'loading',
               }
             }
             return {
-              message: `Synced — block ${info.blocks}${info.pruned ? ' (pruned)' : ''} (${netLabel})`,
+              message: `Synced — block ${info.blocks} (${netLabel})`,
               result: 'success',
             }
           } catch {
@@ -458,19 +443,19 @@ export const main = sdk.setupMain(async ({ effects }) => {
       subcontainer: null,
       exec: {
         fn: async () => {
-          const currentStore = await storeJson.read().once()
-          if (!currentStore?.fullySynced) {
-            await storeJson.merge(effects, { fullySynced: true })
-          }
-          // Auto-disable fastsync once fully synced — BCHD silently ignores it
-          // past the checkpoint anyway; clearing the flag keeps the UI honest.
-          const currentConf = await bchdConf.read().once()
-          if (currentConf?.fastsync) {
-            await bchdConf.merge(effects, { fastsync: 0 })
-            // Mark that fastsync was used on this data directory. Pre-checkpoint
-            // blocks were never downloaded, so txindex is permanently unavailable
-            // until chain data is deleted and the node re-syncs from genesis.
-            await storeJson.merge(effects, { fastSyncUsed: true })
+          const fastSyncOn =
+            (await bchdConf.read((c) => c.fastsync).once()) === 1
+          // Persist Fast Sync history before the config write can restart BCHD.
+          await storeJson.merge(effects, {
+            fullySynced: true,
+            ...(fastSyncOn ? { fastSyncUsed: true } : {}),
+          })
+          if (fastSyncOn) {
+            await bchdConf.merge(
+              effects,
+              { fastsync: 0 },
+              { allowWriteAfterConst: true },
+            )
           }
           return null
         },

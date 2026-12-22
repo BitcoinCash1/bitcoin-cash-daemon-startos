@@ -3,10 +3,13 @@ import { sdk } from '../sdk'
 import { storeJson } from '../fileModels/store.json'
 import {
   bchctlArgs,
+  BlockchainInfo,
+  blockchainSyncStatus,
   Network,
   NETWORKS,
   networkPorts,
   mainMounts,
+  waitingForSyncTarget,
 } from '../utils'
 
 type BchdInfo = {
@@ -19,14 +22,6 @@ type BchdInfo = {
   testnet?: boolean
   relayfee?: number
   errors?: string
-}
-
-type BchdBlockchainInfo = {
-  blocks?: number
-  headers?: number
-  syncheight?: number
-  verificationprogress?: number
-  pruned?: boolean
 }
 
 type BchdPeer = { inbound: boolean }
@@ -67,7 +62,7 @@ export const runtimeInfo = sdk.Action.withoutInput(
 
         const info: BchdInfo | null =
           infoRes?.exitCode === 0 ? JSON.parse(infoRes.stdout.toString()) : null
-        const chain: BchdBlockchainInfo | null =
+        const chain: BlockchainInfo | null =
           chainRes?.exitCode === 0
             ? JSON.parse(chainRes.stdout.toString())
             : null
@@ -125,32 +120,23 @@ export const runtimeInfo = sdk.Action.withoutInput(
           )
         }
         if (chain) {
+          const sync = blockchainSyncStatus(network, chain)
+          const syncText =
+            sync.state === 'waiting'
+              ? waitingForSyncTarget
+              : sync.state === 'syncing'
+                ? sync.percent
+                : 'Complete'
           value.push(
-            single(
-              'Chain',
-              null,
-              `${chain.pruned ? 'pruned' : 'archival'} ${network}`,
-            ),
-          )
-          // `syncheight` is the best height BCHD's peers have offered. Not
-          // `headers`, which it advances in step with `blocks`, and not
-          // `initialblockdownload`, which BCHD does not publish.
-          const blocks = chain.blocks ?? 0
-          const target = chain.syncheight ?? 0
-          const vp = chain.verificationprogress ?? 0
-          value.push(
+            single('Chain', null, network),
             single(
               'Blocks',
-              'Blocks verified, out of the best height peers have offered',
-              `${blocks} / ${target || (chain.headers ?? '?')}`,
+              'Local block height and the sync target, when known',
+              sync.target === null
+                ? String(chain.blocks)
+                : `${chain.blocks} / ${sync.target}`,
             ),
-          )
-          value.push(
-            single(
-              'Sync',
-              null,
-              target > blocks ? `${(vp * 100).toFixed(2)}%` : 'Complete',
-            ),
+            single('Sync', null, syncText),
           )
         }
 

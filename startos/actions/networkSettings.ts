@@ -8,7 +8,7 @@ const networkSpec = InputSpec.of({
   network: Value.select({
     name: 'Chain Network',
     description:
-      'Each network keeps its own data directory, so switching back finds its chain where it was left.\n- Mainnet: the real Bitcoin Cash network\n- Testnet3: the BCH test network\n- Testnet4: version 4 of the BCH test network\n- Chipnet: the network for testing upcoming upgrades\n- Regtest: a local, private test network with no peers',
+      'Each network keeps its own data directory, so switching back finds its chain where it was left.\n- Mainnet: the real Bitcoin Cash network\n- Testnet3: the BCH test network\n- Testnet4: version 4 of the BCH test network\n- Chipnet: the network for testing upcoming upgrades\n- Regtest: a local, private test network that does not require peers',
     warning:
       'Mainnet data is preserved. Test network data stays on disk until you remove it with Delete Test Network Data.',
     values: {

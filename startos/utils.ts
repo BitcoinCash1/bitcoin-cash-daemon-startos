@@ -9,6 +9,27 @@ export const NETWORKS = [
 ] as const
 export type Network = (typeof NETWORKS)[number]
 
+export type BlockchainInfo = {
+  blocks: number
+  syncheight?: number
+  verificationprogress?: number
+}
+
+export const waitingForSyncTarget = 'Waiting for a sync target'
+
+export function blockchainSyncStatus(network: Network, info: BlockchainInfo) {
+  // BCHD can omit the sync target while peers are connected.
+  const target = info.syncheight || null
+  if (target === null && network !== 'regtest') {
+    return { state: 'waiting', target } as const
+  }
+  if (target !== null && target > info.blocks) {
+    const progress = ((info.verificationprogress ?? 0) * 100).toFixed(2)
+    return { state: 'syncing', target, percent: `${progress}%` } as const
+  }
+  return { state: 'synced', target } as const
+}
+
 export const networkPorts: Record<
   Network,
   { rpc: number; peer: number; grpc: number }

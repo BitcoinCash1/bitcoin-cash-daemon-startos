@@ -235,7 +235,7 @@ Eight checks. Three probe the node, and five report on state that would otherwis
 | `clearnet`         | "Clearnet"            | Onion-Only Mode plus advertised addresses      |
 | `i2p`              | "I2P"                 | Always disabled — not implemented              |
 
-**"Blockchain Sync" compares against `syncheight`, not `initialblockdownload`.** BCHD does not publish the latter, and reading it returned undefined — which made the node report Synced at any height. It also cannot use `headers`, because BCHD advances that in lockstep with `blocks`. A node with no peers reports `syncheight` 0, so the check stays on "No peers connected" until one connects; regtest never has any and counts as synced.
+**Blockchain Sync and Node Info compare local height to `syncheight`.** BCHD omits this field when it lacks a nonzero sync target, even if peers are connected. Both displays report "Waiting for a sync target" in that case, except on regtest. Do not infer a target from `headers`, which equals the local block height. Node Info reports the network without an archival label: BCHD 0.22.2 reports `pruned: false` even when pruning is active.
 
 **The gRPC and plaintext-proxy checks read `/proc` rather than opening a socket.** Both ports are TLS-terminating, and a bare TCP probe that connects and closes without a handshake makes the server log a handshake error every poll. Reading the kernel's socket table is zero-touch.
 
