@@ -4,6 +4,8 @@ import { sdk } from './sdk'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
 import {
   bchctlArgs,
+  BlockchainInfo,
+  blockchainSyncStatus,
   Network,
   NETWORKS,
   networkFlag,
@@ -14,6 +16,7 @@ import {
   rpcPlaintextPort,
   rpcRootCaFile,
   mainMounts,
+  waitingForSyncTarget,
   withDataLock,
 } from './utils'
 import { bchdConf } from './fileModels/bchd.conf'
@@ -69,20 +72,25 @@ export const main = sdk.setupMain(async ({ effects }) => {
     )
   }
 
-  // Tor SOCKS over the bridge. The bridge address only changes when tor's
-  // binding does — with the 9050 fallback it stays constant across tor
-  // install/update/uninstall, so this .const() never restarts BCHD unless tor
-  // lands on a different port (then one healing restart). A dead bridge address
-  // is just connection-refused, so the Tor flags are safe to pass whenever the
-  // user has Tor routing enabled, even before Tor is installed.
-  const torSocks = await sdk.host
-    .getBridgeAddress(effects, {
-      packageId: 'tor',
-      hostId: socksHostId,
-      internalPort: socksPort,
-      fallbackPort: socksPort,
-    })
-    .const()
+  // Tor SOCKS over the bridge. Only the port is watched: with the 9050 fallback
+  // it stays constant across tor install/update/uninstall, while the bridge host
+  // differs between the tor binding and the fallback, and that alone must not
+  // restart BCHD. A dead address is just connection-refused, so the Tor flags
+  // are safe to pass whenever the user has Tor routing enabled, even before Tor
+  // is installed.
+  const torPort = await utils.Watchable.combine(
+    effects,
+    [
+      sdk.host.getBridgeAddress(effects, {
+        packageId: 'tor',
+        hostId: socksHostId,
+        internalPort: socksPort,
+        fallbackPort: socksPort,
+      }),
+    ],
+    ([address]) => new URL(`socks5://${address}`).port,
+  ).const()
+  const torSocks = `${await sdk.getOsIp(effects)}:${torPort}`
 
   // Track Tor install/run state dynamically for the health check (no restart).
   // Registered unconditionally so it arms and heals regardless of start order.
@@ -213,19 +221,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
       ...grpcServed,
     ]),
   )
-  async function mintTls(names: string[]) {
-    const cert = (await sdk.getSslCertificate(effects, names).const()).join('')
-    const key = await sdk.getSslKey(effects, { hostnames: names })
-    return { cert, key }
-  }
-
-  // StartOS 0.4.2 rejects startos.internal as a certificate name.
-  const { cert: tlsCert, key: tlsKey } = await mintTls(hostnames).catch(
-    (err: unknown) => {
-      if (!/unknown hostname: startos\.internal/.test(String(err))) throw err
-      return mintTls(hostnames.filter((name) => name !== 'startos.internal'))
-    },
-  )
+  const tlsCert = (
+    await sdk.getSslCertificate(effects, hostnames).const()
+  ).join('')
+  const tlsKey = await sdk.getSslKey(effects, { hostnames })
   const rootCa = await sdk.getRootCa(effects)
   const volumeDir = '/media/startos/volumes/main'
   await mkdir(volumeDir, { recursive: true })
@@ -414,34 +413,23 @@ export const main = sdk.setupMain(async ({ effects }) => {
       ready: {
         display: 'Blockchain Sync',
         fn: async () => {
-          // (Per-index rebuild progress is emitted from the primary daemon's
-          // ready poll, which runs during the catch-up while RPC is down.)
-
-          // BCHD publishes no `initialblockdownload`, so testing it read
-          // undefined and reported Synced at any height. `syncheight` is its
-          // own field for the best height its peers have offered; `headers` is
-          // not usable — BCHD advances that in step with `blocks`.
           try {
             const res = await rpcWithRetry('getblockchaininfo')
             if (res.exitCode !== 0)
               return { message: 'Waiting for sync info', result: 'loading' }
-            const info = JSON.parse(res.stdout.toString()) as {
-              blocks: number
-              syncheight?: number
-              verificationprogress?: number
-              pruned?: boolean
+            const info = JSON.parse(res.stdout.toString()) as BlockchainInfo
+            const sync = blockchainSyncStatus(network, info)
+            if (sync.state === 'waiting') {
+              return { message: waitingForSyncTarget, result: 'loading' }
             }
-            // A node with no peers reports syncheight 0, which is not evidence
-            // of being behind — regtest never has any.
-            if ((info.syncheight ?? 0) > info.blocks) {
-              const pct = ((info.verificationprogress ?? 0) * 100).toFixed(2)
+            if (sync.state === 'syncing') {
               return {
-                message: `Syncing blocks... ${pct}% (${netLabel})`,
+                message: `Syncing blocks... ${sync.percent} (${netLabel})`,
                 result: 'loading',
               }
             }
             return {
-              message: `Synced — block ${info.blocks}${info.pruned ? ' (pruned)' : ''} (${netLabel})`,
+              message: `Synced — block ${info.blocks} (${netLabel})`,
               result: 'success',
             }
           } catch {
@@ -455,19 +443,19 @@ export const main = sdk.setupMain(async ({ effects }) => {
       subcontainer: null,
       exec: {
         fn: async () => {
-          const currentStore = await storeJson.read().once()
-          if (!currentStore?.fullySynced) {
-            await storeJson.merge(effects, { fullySynced: true })
-          }
-          // Auto-disable fastsync once fully synced — BCHD silently ignores it
-          // past the checkpoint anyway; clearing the flag keeps the UI honest.
-          const currentConf = await bchdConf.read().once()
-          if (currentConf?.fastsync) {
-            await bchdConf.merge(effects, { fastsync: 0 })
-            // Mark that fastsync was used on this data directory. Pre-checkpoint
-            // blocks were never downloaded, so txindex is permanently unavailable
-            // until chain data is deleted and the node re-syncs from genesis.
-            await storeJson.merge(effects, { fastSyncUsed: true })
+          const fastSyncOn =
+            (await bchdConf.read((c) => c.fastsync).once()) === 1
+          // Persist Fast Sync history before the config write can restart BCHD.
+          await storeJson.merge(effects, {
+            fullySynced: true,
+            ...(fastSyncOn ? { fastSyncUsed: true } : {}),
+          })
+          if (fastSyncOn) {
+            await bchdConf.merge(
+              effects,
+              { fastsync: 0 },
+              { allowWriteAfterConst: true },
+            )
           }
           return null
         },
