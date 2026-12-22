@@ -20,6 +20,17 @@ export const networkPorts: Record<
   regtest: { rpc: 18444, peer: 18445, grpc: 18446 },
 }
 
+// The directory BCHD keeps a network's data in, under the data directory (and
+// its logs under the log directory). It is the network's name, except for
+// testnet3, which BCHD keeps in testnet/ (netName in BCHD's params.go).
+export const networkDataDir: Record<Network, string> = {
+  mainnet: 'mainnet',
+  testnet3: 'testnet',
+  testnet4: 'testnet4',
+  chipnet: 'chipnet',
+  regtest: 'regtest',
+}
+
 export const networkFlag: Record<Network, string | null> = {
   mainnet: null,
   testnet3: '--testnet',
@@ -45,6 +56,25 @@ export const peerInterfaceId = 'peer'
 export const grpcInterfaceId = 'grpc'
 export const rpcPlaintextInterfaceId = 'rpc-plaintext'
 export const rootDir = '/data'
+export const rpcRootCaFile = 'root-ca.pem'
+
+export function bchctlArgs(port: number, user: string, password: string) {
+  return [
+    'bchctl',
+    `--rpcserver=127.0.0.1:${port}`,
+    `--rpcuser=${user}`,
+    `--rpcpass=${password}`,
+    `--rpccert=${rootDir}/${rpcRootCaFile}`,
+  ]
+}
+
+// BCHD and deletion actions must hold the same volume lock.
+export function withDataLock(
+  command: string,
+  ...args: string[]
+): [string, ...string[]] {
+  return ['flock', '--no-fork', '--nonblock', rootDir, command, ...args]
+}
 
 export const mainMounts = sdk.Mounts.of().mountVolume({
   volumeId: 'main',

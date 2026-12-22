@@ -1,7 +1,13 @@
 import { T } from '@start9labs/start-sdk'
 import { sdk } from '../sdk'
 import { storeJson } from '../fileModels/store.json'
-import { Network, NETWORKS, networkPorts, rootDir, mainMounts } from '../utils'
+import {
+  bchctlArgs,
+  Network,
+  NETWORKS,
+  networkPorts,
+  mainMounts,
+} from '../utils'
 
 type BchdInfo = {
   version?: number
@@ -51,21 +57,7 @@ export const runtimeInfo = sdk.Action.withoutInput(
       mainMounts,
       'runtime-info',
       async (sub) => {
-        // bchd emits a self-signed TLS cert; rpc.cert may not exist yet.
-        await sub.exec([
-          'sh',
-          '-c',
-          `test -f ${rootDir}/rpc.cert || gencerts --directory=${rootDir} --force`,
-        ])
-        // BCHD's native RPC is TLS-only, so `--notls` failed every call here
-        // and the action returned an empty body. Cert is the one above.
-        const cliBase = [
-          'bchctl',
-          `--rpcserver=127.0.0.1:${rpcPort}`,
-          `--rpcuser=${rpcUser}`,
-          `--rpcpass=${rpcPassword}`,
-          `--rpccert=${rootDir}/rpc.cert`,
-        ]
+        const cliBase = bchctlArgs(rpcPort, rpcUser, rpcPassword)
 
         const [infoRes, chainRes, peersRes] = await Promise.all([
           sub.exec([...cliBase, 'getinfo']).catch(() => null),

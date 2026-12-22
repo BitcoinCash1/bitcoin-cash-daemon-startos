@@ -1,7 +1,12 @@
 import { FileHelper, z } from '@start9labs/start-sdk'
 import { sdk } from '../sdk'
 
-const iniNumber = z.union([z.string().transform(Number), z.number()])
+// A transform's output is not validated, so a non-numeric value would come
+// through as NaN. z.number() rejects NaN and Infinity, so the field's .catch()
+// takes over instead.
+const iniNumber = z
+  .union([z.string().transform(Number), z.number()])
+  .pipe(z.number())
 
 // INI values are read back as STRINGS, so a 0/1 flag stored as "0"/"1" never
 // matches a numeric z.literal — it silently falls through to .catch(). Coerce
@@ -33,9 +38,7 @@ export const shape = z.looseObject({
   dbflushinterval: iniNumber.catch(1800),
   maxpeers: iniNumber.catch(125),
   excessiveblocksize: iniNumber.catch(32000000),
-  minrelaytxfee: z
-    .union([z.string().transform(Number), z.number()])
-    .catch(0.00001),
+  minrelaytxfee: iniNumber.catch(0.00001),
 })
 
 export const bchdConf = FileHelper.ini(

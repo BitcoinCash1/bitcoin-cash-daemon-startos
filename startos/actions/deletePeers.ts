@@ -1,5 +1,11 @@
 import { sdk } from '../sdk'
-import { rootDir, mainMounts } from '../utils'
+import {
+  NETWORKS,
+  networkDataDir,
+  rootDir,
+  mainMounts,
+  withDataLock,
+} from '../utils'
 
 export const deletePeers = sdk.Action.withoutInput(
   'delete-peers',
@@ -20,12 +26,19 @@ export const deletePeers = sdk.Action.withoutInput(
       mainMounts,
       'delete-peers',
       async (sub) => {
-        // BCHD keeps peer state in peers.json (and legacy peers.dat).
-        await sub.exec([
-          'sh',
-          '-c',
-          `rm -f ${rootDir}/peers.json ${rootDir}/peers.dat`,
-        ])
+        // BCHD keeps peers.json in each network's data directory. The two
+        // root paths are where earlier packages looked for it.
+        await sub.execFail(
+          withDataLock(
+            'rm',
+            '-f',
+            ...NETWORKS.map(
+              (n) => `${rootDir}/${networkDataDir[n]}/peers.json`,
+            ),
+            `${rootDir}/peers.json`,
+            `${rootDir}/peers.dat`,
+          ),
+        )
       },
     )
     return {
