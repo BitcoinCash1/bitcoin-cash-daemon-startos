@@ -198,12 +198,12 @@ Excessive block size (at least BCHD's own floor and default, 32000000) and minim
 
 ### Maintenance — four actions
 
-| Action                   | Availability   | What it does                                             |
-| ------------------------ | -------------- | -------------------------------------------------------- |
+| Action                   | Availability   | What it does                                              |
+| ------------------------ | -------------- | --------------------------------------------------------- |
 | Reindex Chainstate       | any            | Rebuilds the UTXO set from existing blocks, then restarts |
-| Delete Peer List         | `only-stopped` | Removes the cached peer addresses                        |
-| Delete Test Network Data | `only-stopped` | Deletes data for selected test networks                  |
-| Delete Mainnet Data      | `only-stopped` | Deletes the entire mainnet data directory                |
+| Delete Peer List         | `only-stopped` | Removes the cached peer addresses                         |
+| Delete Test Network Data | `only-stopped` | Deletes data for selected test networks                   |
+| Delete Mainnet Data      | `only-stopped` | Deletes the entire mainnet data directory                 |
 
 - **Reindex Chainstate** sets a one-shot flag and restarts. It rebuilds only the UTXO set, not the block index, so it is much faster than a full re-download — hours rather than days — and is the right response to a corrupted chainstate with intact blocks. The flag is cleared as it is consumed, so it does not repeat.
 - **Delete Peer List** requires the service stopped, and the node rediscovers peers from DNS seeds on the next start. Expect a few minutes with no peers afterwards.
@@ -262,7 +262,7 @@ So the backup is the **configuration**, not the chain: `bchd.conf`, `store.json`
 
 The `public` volume is not backed up: it is rewritten from `store.json` on every init, restore included.
 
-**A restored node re-syncs from scratch.** A fresh backup target holds configuration instead of hundreds of gigabytes of chain data, at the cost of a full initial sync after a restore. Anything depending on this node's RPC will be unusable until the sync completes.
+**A restored node re-syncs from scratch.** A fresh backup target holds configuration instead of hundreds of gigabytes of chain data. Restoring clears the old chain's sync status and Fast Sync history without changing the node's settings. Anything depending on this node's RPC will be unusable until the sync completes.
 
 The RPC credentials surviving is what stops dependent packages from needing reconfiguration; the TLS files are re-minted from the StartOS CA on every start, so clients should trust the StartOS root CA rather than pinning a leaf certificate.
 

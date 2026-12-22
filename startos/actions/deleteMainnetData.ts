@@ -1,6 +1,6 @@
 import { sdk } from '../sdk'
 import { mainMounts, networkDataDir, rootDir, withDataLock } from '../utils'
-import { storeJson } from '../fileModels/store.json'
+import { emptyChainStatus, storeJson } from '../fileModels/store.json'
 
 const { InputSpec, Value } = sdk
 
@@ -60,10 +60,7 @@ export const deleteMainnetData = sdk.Action.withInput(
     )
 
     // Reset state flags so txindex and fastsync are available again on next sync.
-    await storeJson.merge(effects, {
-      fullySynced: false,
-      fastSyncUsed: false,
-    })
+    await storeJson.merge(effects, emptyChainStatus)
 
     return {
       version: '1' as const,
