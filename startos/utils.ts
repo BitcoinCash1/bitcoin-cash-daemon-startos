@@ -56,6 +56,25 @@ export const peerInterfaceId = 'peer'
 export const grpcInterfaceId = 'grpc'
 export const rpcPlaintextInterfaceId = 'rpc-plaintext'
 export const rootDir = '/data'
+export const rpcRootCaFile = 'root-ca.pem'
+
+export function bchctlArgs(port: number, user: string, password: string) {
+  return [
+    'bchctl',
+    `--rpcserver=127.0.0.1:${port}`,
+    `--rpcuser=${user}`,
+    `--rpcpass=${password}`,
+    `--rpccert=${rootDir}/${rpcRootCaFile}`,
+  ]
+}
+
+// BCHD and deletion actions must hold the same volume lock.
+export function withDataLock(
+  command: string,
+  ...args: string[]
+): [string, ...string[]] {
+  return ['flock', '--no-fork', '--nonblock', rootDir, command, ...args]
+}
 
 export const mainMounts = sdk.Mounts.of().mountVolume({
   volumeId: 'main',

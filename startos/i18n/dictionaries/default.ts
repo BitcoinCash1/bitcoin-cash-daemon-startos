@@ -118,7 +118,7 @@ const dict = {
   'Peer address database removed. BCHD will rebuild it from DNS seeds on next startup.': 107,
   // actions/deleteTestNetworkData.ts
   'Networks To Delete': 108,
-  'Each selected network loses its chain data, indexes, peers and logs. The network BCHD is currently running cannot be deleted.\n- Testnet3: the BCH test network\n- Testnet4: version 4 of the BCH test network\n- Chipnet: the network for testing upcoming upgrades\n- Regtest: the local, private test network': 109,
+  'Each selected network loses its chain data, indexes, peers and logs. Stop BCHD before deleting data. Switch away from the selected chain network before deleting it.\n- Testnet3: the BCH test network\n- Testnet4: version 4 of the BCH test network\n- Chipnet: the network for testing upcoming upgrades\n- Regtest: the local, private test network': 109,
   Testnet3: 110,
   Testnet4: 111,
   Chipnet: 112,
@@ -128,8 +128,8 @@ const dict = {
   'This permanently deletes selected test-network data, indexes, peers, and logs from disk.': 116,
   'Nothing Selected': 117,
   'No test networks were selected for deletion.': 118,
-  'Active Network Protected': 119,
-  'Cannot delete data for the currently active network (${active}). Switch back to mainnet first, then retry.': 120,
+  'Configured Network Protected': 119,
+  'Cannot delete data for the configured network (${configured}). Switch to another network, then retry.': 120,
   'Test Network Data Deleted': 121,
   'Deleted data for ${selected}. Removed paths: ${paths}. Mainnet data was not touched.': 122,
   // actions/generateRpcCredential.ts
