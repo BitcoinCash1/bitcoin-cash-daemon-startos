@@ -24,8 +24,7 @@ RUN curl -fL --retry 6 --retry-delay 5 --retry-all-errors \
 
 WORKDIR /build/bchd
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o /usr/local/bin/bchd . && \
-    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o /usr/local/bin/bchctl ./cmd/bchctl && \
-    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o /usr/local/bin/gencerts ./cmd/gencerts
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -o /usr/local/bin/bchctl ./cmd/bchctl
 
 # ── Runtime ─────────────────────────────────────────────────────────
 FROM debian:stable-slim
@@ -35,12 +34,12 @@ RUN apt-get update && \
         ca-certificates \
         netcat-openbsd \
         e2fsprogs \
-        stunnel4 && \
+        stunnel4 \
+        util-linux && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --from=bchd-build /usr/local/bin/bchd /usr/local/bin/
 COPY --from=bchd-build /usr/local/bin/bchctl /usr/local/bin/
-COPY --from=bchd-build /usr/local/bin/gencerts /usr/local/bin/
 
 RUN mkdir -p /data
 VOLUME /data

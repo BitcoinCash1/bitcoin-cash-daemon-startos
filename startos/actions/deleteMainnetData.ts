@@ -1,6 +1,6 @@
 import { sdk } from '../sdk'
-import { rootDir } from '../utils'
-import { storeJson } from '../fileModels/store.json'
+import { mainMounts, networkDataDir, rootDir, withDataLock } from '../utils'
+import { emptyChainStatus, storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 
 const { InputSpec, Value } = sdk
@@ -26,7 +26,7 @@ export const deleteMainnetData = sdk.Action.withInput(
     warning: i18n(
       'This permanently deletes all mainnet blocks, chainstate, and indexes. The node will re-sync from scratch on next start. This can take days on mainnet.',
     ),
-    allowedStatuses: 'any',
+    allowedStatuses: 'only-stopped',
     group: i18n('Maintenance'),
     visibility: 'enabled',
   }),
@@ -47,28 +47,21 @@ export const deleteMainnetData = sdk.Action.withInput(
       }
     }
 
-    const mounts = sdk.Mounts.of().mountVolume({
-      volumeId: 'main',
-      subpath: null,
-      mountpoint: rootDir,
-      readonly: false,
-    })
-
     await sdk.SubContainer.withTemp(
       effects,
       { imageId: 'bchd' },
-      mounts,
+      mainMounts,
       'delete-mainnet-data',
       async (sub) => {
-        await sub.exec(['rm', '-rf', `${rootDir}/mainnet`], { timeout: null })
+        await sub.execFail(
+          withDataLock('rm', '-rf', `${rootDir}/${networkDataDir.mainnet}`),
+          { timeout: null },
+        )
       },
     )
 
     // Reset state flags so txindex and fastsync are available again on next sync.
-    await storeJson.merge(effects, {
-      fullySynced: false,
-      fastSyncUsed: false,
-    })
+    await storeJson.merge(effects, emptyChainStatus)
 
     return {
       version: '1' as const,

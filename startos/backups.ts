@@ -1,3 +1,4 @@
+import { emptyChainStatus, storeJson } from './fileModels/store.json'
 import { sdk } from './sdk'
 import { NETWORKS, networkDataDir } from './utils'
 
@@ -7,7 +8,16 @@ import { NETWORKS, networkDataDir } from './utils'
 // logs inside the container, but an older install may still have them here.
 // bchd.conf, store.json and the TLS pair stay in the backup.
 export const { createBackup, restoreInit } = sdk.setupBackups(async () =>
-  sdk.Backups.ofVolumes('main').setOptions({
-    exclude: [...NETWORKS.map((n) => `/${networkDataDir[n]}/`), '/logs/'],
-  }),
+  sdk.Backups.ofVolumes('main')
+    .setOptions({
+      exclude: [...NETWORKS.map((n) => `/${networkDataDir[n]}/`), '/logs/'],
+    })
+    .setPostRestore(async (effects) => {
+      await storeJson.merge(effects, {
+        ...emptyChainStatus,
+        reindexChainstate: false,
+        txindexCatchupPending: false,
+        addrindexCatchupPending: false,
+      })
+    }),
 )

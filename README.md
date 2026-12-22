@@ -49,7 +49,7 @@ One image, built here from the upstream release tag's source archive, which must
 | `node-sub`    | The `bchd` daemon — the one to `attach` to, and where `bchctl` lives |
 | `stunnel-sub` | The plaintext RPC proxy                                              |
 
-The image also ships `bchctl` and `gencerts`, which the package uses for its health checks and for generating the node's TLS certificate.
+The image also ships `bchctl`, which the package uses for its health checks. TLS certificates are minted from the StartOS CA on every start.
 
 **Almost nothing is read from the config file at run time.** `bchd.conf` is where settings are _stored_, but `main.ts` reads it and passes the result as command-line flags, so the effective configuration is always what the package assembled at start — not whatever a hand edit put in the file.
 
@@ -62,12 +62,13 @@ Two volumes: `main` holds the chain and everything else, and `public` holds only
 | `main`   | `/data`     | Blockchain, chainstate, indexes, config, credentials, TLS keys |
 | `public` | —           | `rpc/rpc.json`, for dependents to mount read-only              |
 
-| Path                      | Written by                 | Holds                                      |
-| ------------------------- | -------------------------- | ------------------------------------------ |
-| `bchd.conf`               | The package                | Node configuration                         |
-| `store.json`              | The package                | Package state: network, credentials, flags |
-| `rpc.cert` / `rpc.key`    | `gencerts`, on first start | The node's self-signed TLS certificate     |
-| `mainnet/`, `testnet/`, … | BCHD                       | One data directory per network             |
+| Path                      | Written by              | Holds                                       |
+| ------------------------- | ----------------------- | ------------------------------------------- |
+| `bchd.conf`               | The package             | Node configuration                          |
+| `store.json`              | The package             | Package state: network, credentials, flags  |
+| `rpc.cert` / `rpc.key`    | StartOS CA, every start | TLS certificate and key for RPC and gRPC    |
+| `root-ca.pem`             | StartOS, every start    | Root CA copy used by `bchctl` to verify RPC |
+| `mainnet/`, `testnet/`, … | BCHD                    | One data directory per network              |
 
 **Each network keeps its own directory**, so switching networks does not destroy the chain you already have — mainnet data survives a trip to chipnet and back.
 
@@ -91,7 +92,7 @@ INI values come back as **strings**, which the model normalizes: `"0"`/`"1"`/`"t
 
 **`rpc/rpc.json`** on the `public` volume is a copy of four `store.json` fields — `network`, `fullySynced`, `rpcUser`, `rpcPassword` — kept current by an init handler that watches `store.json`. Dependents (Fulcrum BCH, BCH Explorer, the mining pools) mount `public`'s `rpc/` read-only to learn the chain and the login, so they never see `main`.
 
-`rpc.cert` and `rpc.key` are generated, not modelled. They are created on first start only if absent, so they persist across restarts and travel in the backup — a client that pinned the certificate keeps working.
+`rpc.cert`, `rpc.key` and `root-ca.pem` are generated, not modelled. The StartOS CA issues the certificate on each start for the container IP, `127.0.0.1`, the bridge IP and published binding addresses except public IPv4 and link-local addresses. It also names `startos.internal` when StartOS accepts it; otherwise bridge clients must use the bridge IP. `bchctl` verifies against `root-ca.pem`, a copy of the StartOS root CA.
 
 **Legacy `externalip[]=` lines are stripped from `bchd.conf` at every start.** BCHD rejects them at config-parse time; external addresses are passed as flags from `store.json` instead. This is repair of an older layout, not a live feature.
 
@@ -129,7 +130,7 @@ Four interfaces, and their ports move with the selected network.
 
 The plaintext proxy's port does **not** move with the network; it is always 8334.
 
-**RPC and gRPC are declared as pass-through TLS**, not as HTTP. BCHD terminates TLS itself with its own self-signed certificate, and StartOS forwards raw TLS to it rather than proxying HTTP. Declaring them as HTTP made the reverse proxy probe the backend every half minute, filling the log with handshake errors and breaking gRPC forwarding outright. A client must therefore trust the self-signed certificate or skip verification.
+**RPC and gRPC are declared as pass-through TLS**, not as HTTP. BCHD terminates TLS itself with a certificate minted from the StartOS CA on every start, and StartOS forwards raw TLS to it rather than proxying HTTP. Declaring them as HTTP made the reverse proxy probe the backend every half minute, filling the log with handshake errors and breaking gRPC forwarding outright. Clients verify the certificate against the StartOS root CA.
 
 **The plaintext proxy exists for one reason.** ckpool-lineage mining software — asicseer-pool, ckpool — has no TLS library at all and can only speak plain HTTP JSON-RPC. The proxy accepts plaintext and forwards it to BCHD's TLS RPC over loopback inside the service, so TLS is never actually absent on BCHD's side; it just terminates one hop earlier. When upstream miners gain TLS, this daemon and its interface go away together.
 
@@ -139,7 +140,7 @@ The gRPC interface is exported only when gRPC is enabled, so its absence from th
 
 Install seeds `bchd.conf`, generates a random RPC password for the username `bchd`, and turns Tor routing on. There is no task and no wizard; the node starts syncing mainnet immediately.
 
-Start-up runs a oneshot first: it creates the data directory, applies the NoCOW attribute, generates the TLS certificate if it is missing, and strips any legacy external-IP lines. The node then starts, followed by the plaintext proxy.
+Startup writes the RPC/gRPC certificate and key and the root CA copy before the oneshot that applies NoCOW and removes legacy external-IP lines. The node then starts, followed by the plaintext proxy.
 
 **Initial sync is the long part**, and two settings decide how long. The defaults — transaction index on, Fast Sync off — give a complete, useful node that takes a day or two on mainnet. The alternatives are covered under [Actions](#actions), and one of them is irreversible.
 
@@ -204,13 +205,15 @@ Excessive block size (at least BCHD's own floor and default, 32000000) and minim
 | ------------------------ | -------------- | --------------------------------------------------------- |
 | Reindex Chainstate       | any            | Rebuilds the UTXO set from existing blocks, then restarts |
 | Delete Peer List         | `only-stopped` | Removes the cached peer addresses                         |
-| Delete Test Network Data | any            | Deletes data for selected test networks                   |
-| Delete Mainnet Data      | any            | Deletes the entire mainnet data directory                 |
+| Delete Test Network Data | `only-stopped` | Deletes data for selected test networks                   |
+| Delete Mainnet Data      | `only-stopped` | Deletes the entire mainnet data directory                 |
 
 - **Reindex Chainstate** sets a one-shot flag and restarts. It rebuilds only the UTXO set, not the block index, so it is much faster than a full re-download — hours rather than days — and is the right response to a corrupted chainstate with intact blocks. The flag is cleared as it is consumed, so it does not repeat.
 - **Delete Peer List** requires the service stopped, and the node rediscovers peers from DNS seeds on the next start. Expect a few minutes with no peers afterwards.
-- **Delete Test Network Data** takes a multiselect and **refuses to delete the network currently in use**, telling you to switch away first. Mainnet is not offered.
+- **Delete Test Network Data** refuses to delete the configured test network, even when BCHD is stopped. Switch away first. Mainnet is not offered.
 - **Delete Mainnet Data** requires an explicit confirmation toggle and deletes the whole mainnet directory. Configuration and credentials survive. It also clears the Fast Sync marker, which is its real purpose: it is the only way to make Transaction Index available again after Fast Sync has been used.
+
+The deletion actions lock the data volume against a concurrent BCHD start.
 
 ### Auto-Configure — hidden
 
@@ -235,7 +238,7 @@ Eight checks. Three probe the node, and five report on state that would otherwis
 | `clearnet`         | "Clearnet"            | Onion-Only Mode plus advertised addresses      |
 | `i2p`              | "I2P"                 | Always disabled — not implemented              |
 
-**"Blockchain Sync" compares against `syncheight`, not `initialblockdownload`.** BCHD does not publish the latter, and reading it returned undefined — which made the node report Synced at any height. It also cannot use `headers`, because BCHD advances that in lockstep with `blocks`. A node with no peers reports `syncheight` 0, which is treated as "no information" rather than as being caught up; regtest is permanently in that state.
+**"Blockchain Sync" compares against `syncheight`, not `initialblockdownload`.** BCHD does not publish the latter, and reading it returned undefined — which made the node report Synced at any height. It also cannot use `headers`, because BCHD advances that in lockstep with `blocks`. A node with no peers reports `syncheight` 0, so the check stays on "No peers connected" until one connects; regtest never has any and counts as synced.
 
 **The gRPC and plaintext-proxy checks read `/proc` rather than opening a socket.** Both ports are TLS-terminating, and a bare TCP probe that connects and closes without a handshake makes the server log a handshake error every poll. Reading the kernel's socket table is zero-touch.
 
@@ -258,13 +261,13 @@ The `main` volume is copied, with each network's data directory and `logs/` excl
 
 BCHD names each network's data directory after the network, except testnet3, which it keeps in `testnet/`. It writes its logs inside the container, so `logs/` only exists on an install that once wrote them to the volume.
 
-So the backup is the **configuration**, not the chain: `bchd.conf`, `store.json` with its credentials and network selection, and the TLS certificate and key.
+So the backup is the **configuration**, not the chain: `bchd.conf`, `store.json` with its credentials and network selection, and the TLS files (`rpc.cert`, `rpc.key`, `root-ca.pem`), which are re-minted from the StartOS CA on start.
 
 The `public` volume is not backed up: it is rewritten from `store.json` on every init, restore included.
 
-**A restored node re-syncs from scratch.** That is the deliberate trade — a backup measured in kilobytes instead of hundreds of gigabytes, at the cost of a full initial sync after a restore. Anything depending on this node's RPC will be unusable until that sync completes.
+**A restored node re-syncs from scratch.** A fresh backup target holds configuration instead of hundreds of gigabytes of chain data. Restoring clears the old chain's sync status and Fast Sync history without changing the node's settings. Anything depending on this node's RPC will be unusable until the sync completes.
 
-The TLS certificate surviving is what stops a restore from breaking clients that pinned it, and the RPC credentials surviving is what stops dependent packages from needing reconfiguration.
+The RPC credentials surviving is what stops dependent packages from needing reconfiguration; the TLS files are re-minted from the StartOS CA on every start, so clients should trust the StartOS root CA rather than pinning a leaf certificate.
 
 ## Limitations and Differences
 
@@ -273,7 +276,7 @@ Downgrading from `0.22.2:3` to an earlier package is blocked: earlier packages c
 1. **No Double Spend Proof.** BCHD does not implement DSP relay. Mining operations that need it want Bitcoin Cash Node or Flowee instead.
 2. **Fast Sync is a one-way door.** Using it permanently prevents the Transaction Index on that data directory; recovering means deleting all mainnet data and re-syncing.
 3. **The Address Index is impractically slow.** It is off by default and should stay off unless something queries addresses from BCHD directly.
-4. **RPC and gRPC use a self-signed certificate.** Clients must trust it or skip verification.
+4. **RPC and gRPC use certificates minted from the StartOS CA.** Clients that pinned the old self-signed certificate must trust the StartOS root CA instead.
 5. **The plaintext RPC proxy is a StartOS-only workaround** for mining software with no TLS support, and will be removed when upstream no longer needs it.
 6. **Blockchain data is not backed up**, by design.
 7. **I2P is not implemented.** The health check reports it as permanently disabled.
@@ -307,7 +310,7 @@ file_models:
   - bchd.conf
   - store.json
   - rpc.json
-  # rpc.cert / rpc.key are generated on first start, not modelled
+  # rpc.cert / rpc.key / root-ca.pem are minted from the StartOS CA on every start, not modelled
 startos_managed_env_vars: [] # every setting is passed as a bchd flag
 dependencies:
   - tor # required only while Tor routing is enabled; kind: running

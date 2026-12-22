@@ -1,7 +1,13 @@
 import { T } from '@start9labs/start-sdk'
 import { sdk } from '../sdk'
 import { storeJson } from '../fileModels/store.json'
-import { Network, NETWORKS, networkPorts, rootDir, mainMounts } from '../utils'
+import {
+  bchctlArgs,
+  Network,
+  NETWORKS,
+  networkPorts,
+  mainMounts,
+} from '../utils'
 import { i18n } from '../i18n'
 
 type BchdInfo = {
@@ -53,15 +59,7 @@ export const runtimeInfo = sdk.Action.withoutInput(
       mainMounts,
       'runtime-info',
       async (sub) => {
-        // BCHD's native RPC is TLS-only, serving a cert minted from the
-        // StartOS CA; verify against the root CA written at startup.
-        const cliBase = [
-          'bchctl',
-          `--rpcserver=127.0.0.1:${rpcPort}`,
-          `--rpcuser=${rpcUser}`,
-          `--rpcpass=${rpcPassword}`,
-          `--rpccert=${rootDir}/root-ca.pem`,
-        ]
+        const cliBase = bchctlArgs(rpcPort, rpcUser, rpcPassword)
 
         const [infoRes, chainRes, peersRes] = await Promise.all([
           sub.exec([...cliBase, 'getinfo']).catch(() => null),
