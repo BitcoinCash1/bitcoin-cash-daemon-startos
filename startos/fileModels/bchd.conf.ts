@@ -39,7 +39,8 @@ export const shape = z.looseObject({
   dbflushinterval: iniNumber.catch(1800),
   maxpeers: iniNumber.catch(125),
   excessiveblocksize: iniNumber.catch(32000000),
-  minrelaytxfee: iniNumber.catch(0.00001),
+  // BCHD refuses to start below 1 satoshi, and older releases could save 0.
+  minrelaytxfee: iniNumber.refine((n) => n >= 0.00000001).catch(0.00001),
 })
 
 export const bchdConf = FileHelper.ini(
@@ -201,10 +202,12 @@ export const fullConfigSpec = sdk.InputSpec.of({
   }),
   minrelaytxfee: sdk.Value.number({
     name: i18n('Minimum Relay Fee'),
-    description: i18n('Minimum fee rate (BCH/kB) for relaying transactions.'),
+    description: i18n(
+      'Minimum fee rate (BCH/kB) for relaying transactions. Must be above 0; BCHD refuses to start with 0.',
+    ),
     required: false,
     default: null,
-    min: 0,
+    min: 0.00000001,
     max: null,
     integer: false,
     units: 'BCH/kB',

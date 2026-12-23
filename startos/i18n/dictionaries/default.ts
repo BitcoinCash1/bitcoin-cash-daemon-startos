@@ -87,7 +87,7 @@ const dict = {
   'Excessive Block Size': 81,
   "Largest block, in bytes, that BCHD accepts. The minimum is BCHD's default, 32000000 (32 MB).": 82,
   'Minimum Relay Fee': 83,
-  'Minimum fee rate (BCH/kB) for relaying transactions.': 84,
+  'Minimum fee rate (BCH/kB) for relaying transactions. Must be above 0; BCHD refuses to start with 0.': 84,
   // actions/config/autoconfig.ts
   'Auto-Configure': 85,
   'Automatically configure BCHD for the needs of another service': 86,
@@ -193,6 +193,8 @@ const dict = {
   Port: 177,
   // utils.ts
   'Waiting for a sync target': 178,
+  // actions/config/autoconfig.ts
+  'These fields were provided by a task and cannot be edited': 179,
 } as const
 
 /**

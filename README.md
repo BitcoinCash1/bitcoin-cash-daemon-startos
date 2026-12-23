@@ -167,7 +167,7 @@ Switches which BCH network the node runs: mainnet, testnet3, testnet4, chipnet, 
 Indexes, pruning, Fast Sync, gRPC, filters, and cache sizes.
 
 - **What it changes:** most of `bchd.conf`, plus `pruneDepth` and the index catch-up markers in the store.
-- **Cost:** changing Prune Depth restarts BCHD immediately; other settings apply on the next start. Turning an index **on** makes the next start rebuild it from genesis before the RPC server comes up, which can take a long time and is not interruptible.
+- **Cost:** a running node restarts when a setting changes. Turning an index **on** makes that start rebuild it from genesis before the RPC server comes up, which can take a long time and is not interruptible.
 - **Repeat safety:** idempotent — except that Fast Sync is not, see below.
 
 Three constraints are enforced here rather than left to fail at run time, because BCHD hard-exits on the conflicting combinations:
@@ -189,7 +189,7 @@ Peer limits, Onion-Only Mode, Tor routing, Tor stream isolation, and whether to 
 
 ### Mempool & Block Policy — Configuration
 
-Excessive block size (at least BCHD's own floor and default, 32000000) and minimum relay fee. Writes `bchd.conf` only, and does not restart; the values apply on the next start.
+Excessive block size (at least BCHD's own floor and default, 32000000) and minimum relay fee. Writes `bchd.conf` only; a running node restarts when a value changes. The relay fee must be above 0: BCHD refuses to start with `minrelaytxfee=0`, so a 0 saved by an older release reads as the default, 0.00001.
 
 **Block templates are always filled by fee.** The package starts BCHD with `--blockprioritysize=0`, so `getblocktemplate` skips BCHD's "high-priority" phase and includes transactions by fee rate from the first byte. Without it, the priority phase plus a 0-byte minimum block size can hand a mining pool a near-empty template while paying transactions wait.
 
@@ -208,7 +208,7 @@ Excessive block size (at least BCHD's own floor and default, 32000000) and minim
 | Delete Test Network Data | `only-stopped` | Deletes data for selected test networks                   |
 | Delete Mainnet Data      | `only-stopped` | Deletes the entire mainnet data directory                 |
 
-- **Reindex Chainstate** sets a one-shot flag and restarts. It rebuilds only the UTXO set, not the block index, so it is much faster than a full re-download — hours rather than days — and is the right response to a corrupted chainstate with intact blocks. The flag is cleared as it is consumed, so it does not repeat.
+- **Reindex Chainstate** sets a one-shot flag and restarts. It rebuilds only the UTXO set, not the block index, so it is much faster than a full re-download — hours rather than days — and is the right response to a corrupted chainstate with intact blocks. The flag is cleared as it is consumed, and only the first launch after it gets `--reindexchainstate`. If BCHD exits during the rebuild, the next launch continues it from the last save. BCHD saves when it stops cleanly and from time to time while it works. If it is killed outright before the first save, the next launch goes back to the old chainstate, and the action has to be run again.
 - **Delete Peer List** requires the service stopped, and the node rediscovers peers from DNS seeds on the next start. Expect a few minutes with no peers afterwards.
 - **Delete Test Network Data** refuses to delete the configured test network, even when BCHD is stopped. Switch away first. Mainnet is not offered.
 - **Delete Mainnet Data** requires an explicit confirmation toggle and deletes the whole mainnet directory. Configuration and credentials survive. It also clears the Fast Sync marker, which is its real purpose: it is the only way to make Transaction Index available again after Fast Sync has been used.

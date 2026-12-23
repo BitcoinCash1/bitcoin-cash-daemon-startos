@@ -159,10 +159,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
     bchdArgs.push(`--grpclisten=:${grpcPort}`)
   }
 
-  // Reindex chainstate (cleared from store above so it only applies once)
-  if (reindexChainstate) {
-    bchdArgs.push('--reindexchainstate')
-  }
+  // Only for the first launch. The SDK launches BCHD again with the same command
+  // whenever it exits, and with this one it would start the rebuild over. BCHD
+  // continues an unfinished rebuild without it.
+  let rebuildArgs = reindexChainstate ? ['--reindexchainstate'] : []
 
   // BIP 157/158 compact block filters
   if (conf?.nocfilters === 1) {
@@ -374,8 +374,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addDaemon('primary', {
       subcontainer: bchdSub,
       exec: {
-        command: withDataLock('bchd', ...bchdArgs),
-        sigtermTimeout: 300_000,
+        fn: async () => {
+          const command = withDataLock('bchd', ...bchdArgs, ...rebuildArgs)
+          rebuildArgs = []
+          return { command, sigtermTimeout: 300_000 }
+        },
       },
       ready: {
         display: i18n('RPC'),
