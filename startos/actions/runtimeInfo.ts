@@ -3,10 +3,13 @@ import { sdk } from '../sdk'
 import { storeJson } from '../fileModels/store.json'
 import {
   bchctlArgs,
+  BlockchainInfo,
+  blockchainSyncStatus,
   Network,
   NETWORKS,
   networkPorts,
   mainMounts,
+  waitingForSyncTarget,
 } from '../utils'
 import { i18n } from '../i18n'
 
@@ -20,14 +23,6 @@ type BchdInfo = {
   testnet?: boolean
   relayfee?: number
   errors?: string
-}
-
-type BchdBlockchainInfo = {
-  blocks?: number
-  headers?: number
-  syncheight?: number
-  verificationprogress?: number
-  pruned?: boolean
 }
 
 type BchdPeer = { inbound: boolean }
@@ -69,7 +64,7 @@ export const runtimeInfo = sdk.Action.withoutInput(
 
         const info: BchdInfo | null =
           infoRes?.exitCode === 0 ? JSON.parse(infoRes.stdout.toString()) : null
-        const chain: BchdBlockchainInfo | null =
+        const chain: BlockchainInfo | null =
           chainRes?.exitCode === 0
             ? JSON.parse(chainRes.stdout.toString())
             : null
@@ -143,34 +138,23 @@ export const runtimeInfo = sdk.Action.withoutInput(
           )
         }
         if (chain) {
+          const sync = blockchainSyncStatus(network, chain)
+          const syncText =
+            sync.state === 'waiting'
+              ? i18n(waitingForSyncTarget)
+              : sync.state === 'syncing'
+                ? sync.percent
+                : i18n('Complete')
           value.push(
-            single(
-              i18n('Chain'),
-              null,
-              `${chain.pruned ? i18n('pruned') : i18n('archival')} ${network}`,
-            ),
-          )
-          // `syncheight` is the best height BCHD's peers have offered. Not
-          // `headers`, which it advances in step with `blocks`, and not
-          // `initialblockdownload`, which BCHD does not publish.
-          const blocks = chain.blocks ?? 0
-          const target = chain.syncheight ?? 0
-          const vp = chain.verificationprogress ?? 0
-          value.push(
+            single(i18n('Chain'), null, network),
             single(
               i18n('Blocks'),
-              i18n(
-                'Blocks verified, out of the best height peers have offered',
-              ),
-              `${blocks} / ${target || (chain.headers ?? '?')}`,
+              i18n('Local block height and the sync target, when known'),
+              sync.target === null
+                ? String(chain.blocks)
+                : `${chain.blocks} / ${sync.target}`,
             ),
-          )
-          value.push(
-            single(
-              i18n('Sync'),
-              null,
-              target > blocks ? `${(vp * 100).toFixed(2)}%` : i18n('Complete'),
-            ),
+            single(i18n('Sync'), null, syncText),
           )
         }
 

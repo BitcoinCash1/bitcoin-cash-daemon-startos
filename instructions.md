@@ -24,8 +24,9 @@ configuring first. This page covers what is specific to running it on StartOS.
 
 BCHD begins its Initial Block Download the moment it launches. A full IBD takes
 several hours to a day depending on hardware and network speed. Watch progress on
-the **Dashboard** — the Blockchain Sync health check shows percentage and block
-height in real time.
+the **Dashboard** or open **Node Info**. Both say **Waiting for a sync target**
+until BCHD knows the height it needs to reach, even if peers are already
+connected. Regtest can report completion without a peer.
 
 Dependent StartOS services (Fulcrum BCH, BCH Explorer, mining pools) connect to
 BCHD automatically when you install them. They will indicate they are waiting for
