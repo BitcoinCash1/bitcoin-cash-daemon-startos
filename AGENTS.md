@@ -90,7 +90,9 @@ near-replica of that copy: every difference must be one of those listed below.
 - **Deliberate differences from Start9-Community:** the newer upstream BCHD
   (`ARG BCHD_VERSION`/`ARG BCHD_SHA256` and the Go build image in the
   `Dockerfile`); `--blockprioritysize=0` in `main.ts` (block templates filled
-  by fee); translations in `startos/i18n/` and `startos/manifest/i18n.ts`
+  by fee); `--reindexchainstate` only on the first launch, which needs BCHD
+  0.22.3 or newer (0.22.2 does not continue an unfinished rebuild);
+  `minrelaytxfee` must be above 0; translations in `startos/i18n/` and `startos/manifest/i18n.ts`
   (Spanish, German, Polish and French, as in the hello-world template;
   Start9-Community's copy has none); `startos/sdk.ts`, `.gitignore` and the
   `Makefile` `ARCHES :=` synced to the hello-world template; `riscv` in the
