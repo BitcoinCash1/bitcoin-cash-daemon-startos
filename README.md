@@ -92,7 +92,7 @@ INI values come back as **strings**, which the model normalizes: `"0"`/`"1"`/`"t
 
 **`rpc/rpc.json`** on the `public` volume is a copy of four `store.json` fields — `network`, `fullySynced`, `rpcUser`, `rpcPassword` — kept current by an init handler that watches `store.json`. Dependents (Fulcrum BCH, BCH Explorer, the mining pools) mount `public`'s `rpc/` read-only to learn the chain and the login, so they never see `main`.
 
-`rpc.cert`, `rpc.key` and `root-ca.pem` are generated, not modelled. The StartOS CA issues the certificate on each start for the container IP, `127.0.0.1`, the bridge IP and published binding addresses except public IPv4 and link-local addresses. It also names `startos.internal` when StartOS accepts it; otherwise bridge clients must use the bridge IP. `bchctl` verifies against `root-ca.pem`, a copy of the StartOS root CA.
+`rpc.cert`, `rpc.key` and `root-ca.pem` are generated, not modelled. The StartOS CA issues the certificate on each start for `startos.internal`, the container IP, `127.0.0.1`, the bridge IP and published binding addresses except public IPv4 and link-local addresses. `bchctl` verifies against `root-ca.pem`, a copy of the StartOS root CA.
 
 **Legacy `externalip[]=` lines are stripped from `bchd.conf` at every start.** BCHD rejects them at config-parse time; external addresses are passed as flags from `store.json` instead. This is repair of an older layout, not a live feature.
 
@@ -167,7 +167,7 @@ Switches which BCH network the node runs: mainnet, testnet3, testnet4, chipnet, 
 Indexes, pruning, Fast Sync, gRPC, filters, and cache sizes.
 
 - **What it changes:** most of `bchd.conf`, plus `pruneDepth` and the index catch-up markers in the store.
-- **Cost:** changing Prune Depth restarts BCHD immediately; other settings apply on the next start. Turning an index **on** makes the next start rebuild it from genesis before the RPC server comes up, which can take a long time and is not interruptible.
+- **Cost:** a running node restarts when a setting changes. Turning an index **on** makes that start rebuild it from genesis before the RPC server comes up, which can take a long time and is not interruptible.
 - **Repeat safety:** idempotent — except that Fast Sync is not, see below.
 
 Three constraints are enforced here rather than left to fail at run time, because BCHD hard-exits on the conflicting combinations:
@@ -189,7 +189,7 @@ Peer limits, Onion-Only Mode, Tor routing, Tor stream isolation, and whether to 
 
 ### Mempool & Block Policy — Configuration
 
-Excessive block size (at least BCHD's own floor and default, 32000000) and minimum relay fee. Writes `bchd.conf` only, and does not restart; the values apply on the next start.
+Excessive block size (at least BCHD's own floor and default, 32000000) and minimum relay fee. Writes `bchd.conf` only; a running node restarts when a value changes. The relay fee must be above 0: BCHD refuses to start with `minrelaytxfee=0`, so a 0 saved by an older release reads as the default, 0.00001.
 
 **Block templates are always filled by fee.** The package starts BCHD with `--blockprioritysize=0`, so `getblocktemplate` skips BCHD's "high-priority" phase and includes transactions by fee rate from the first byte. Without it, the priority phase plus a 0-byte minimum block size can hand a mining pool a near-empty template while paying transactions wait.
 
@@ -208,7 +208,7 @@ Excessive block size (at least BCHD's own floor and default, 32000000) and minim
 | Delete Test Network Data | `only-stopped` | Deletes data for selected test networks                   |
 | Delete Mainnet Data      | `only-stopped` | Deletes the entire mainnet data directory                 |
 
-- **Reindex Chainstate** sets a one-shot flag and restarts. It rebuilds only the UTXO set, not the block index, so it is much faster than a full re-download — hours rather than days — and is the right response to a corrupted chainstate with intact blocks. The flag is cleared as it is consumed, so it does not repeat.
+- **Reindex Chainstate** sets a one-shot flag and restarts. It rebuilds only the UTXO set, not the block index, so it is much faster than a full re-download — hours rather than days — and is the right response to a corrupted chainstate with intact blocks. The flag is cleared as it is consumed, and only the first launch after it gets `--reindexchainstate`. If BCHD exits during the rebuild, the next launch continues it from the last save. BCHD saves when it stops cleanly and from time to time while it works. If it is killed outright before the first save, the next launch goes back to the old chainstate, and the action has to be run again.
 - **Delete Peer List** requires the service stopped, and the node rediscovers peers from DNS seeds on the next start. Expect a few minutes with no peers afterwards.
 - **Delete Test Network Data** refuses to delete the configured test network, even when BCHD is stopped. Switch away first. Mainnet is not offered.
 - **Delete Mainnet Data** requires an explicit confirmation toggle and deletes the whole mainnet directory. Configuration and credentials survive. It also clears the Fast Sync marker, which is its real purpose: it is the only way to make Transaction Index available again after Fast Sync has been used.
@@ -238,7 +238,7 @@ Eight checks. Three probe the node, and five report on state that would otherwis
 | `clearnet`         | "Clearnet"            | Onion-Only Mode plus advertised addresses      |
 | `i2p`              | "I2P"                 | Always disabled — not implemented              |
 
-**"Blockchain Sync" compares against `syncheight`, not `initialblockdownload`.** BCHD does not publish the latter, and reading it returned undefined — which made the node report Synced at any height. It also cannot use `headers`, because BCHD advances that in lockstep with `blocks`. A node with no peers reports `syncheight` 0, so the check stays on "No peers connected" until one connects; regtest never has any and counts as synced.
+**Blockchain Sync and Node Info compare local height to `syncheight`.** BCHD omits this field when it lacks a nonzero sync target, even if peers are connected. Both displays report "Waiting for a sync target" in that case, except on regtest. Do not infer a target from `headers`, which equals the local block height. Node Info reports the network without an archival label: BCHD 0.22.4 reports `pruned: false` even when pruning is active.
 
 **The gRPC and plaintext-proxy checks read `/proc` rather than opening a socket.** Both ports are TLS-terminating, and a bare TCP probe that connects and closes without a handshake makes the server log a handshake error every poll. Reading the kernel's socket table is zero-touch.
 

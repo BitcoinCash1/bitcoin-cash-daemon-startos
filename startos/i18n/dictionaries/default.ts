@@ -13,9 +13,8 @@ const dict = {
   'BCHD RPC is starting...': 8,
   'Blockchain Sync': 9,
   'Waiting for sync info': 10,
-  'Syncing blocks... ${pct}% (${netLabel})': 11,
-  'Synced — block ${blocks}${pruned} (${netLabel})': 12,
-  ' (pruned)': 13,
+  'Syncing blocks... ${percent} (${netLabel})': 11,
+  'Synced — block ${blocks} (${netLabel})': 12,
   'Peer Connections': 14,
   'Unable to query peers': 15,
   'No peers connected — node may be starting up': 16,
@@ -88,7 +87,7 @@ const dict = {
   'Excessive Block Size': 81,
   "Largest block, in bytes, that BCHD accepts. The minimum is BCHD's default, 32000000 (32 MB).": 82,
   'Minimum Relay Fee': 83,
-  'Minimum fee rate (BCH/kB) for relaying transactions.': 84,
+  'Minimum fee rate (BCH/kB) for relaying transactions. Must be above 0; BCHD refuses to start with 0.': 84,
   // actions/config/autoconfig.ts
   'Auto-Configure': 85,
   'Automatically configure BCHD for the needs of another service': 86,
@@ -147,7 +146,7 @@ const dict = {
   'Configure the largest block BCHD accepts and the minimum fee rate it relays.': 133,
   // actions/networkSettings.ts
   'Chain Network': 134,
-  'Each network keeps its own data directory, so switching back finds its chain where it was left.\n- Mainnet: the real Bitcoin Cash network\n- Testnet3: the BCH test network\n- Testnet4: version 4 of the BCH test network\n- Chipnet: the network for testing upcoming upgrades\n- Regtest: a local, private test network with no peers': 135,
+  'Each network keeps its own data directory, so switching back finds its chain where it was left.\n- Mainnet: the real Bitcoin Cash network\n- Testnet3: the BCH test network\n- Testnet4: version 4 of the BCH test network\n- Chipnet: the network for testing upcoming upgrades\n- Regtest: a local, private test network that does not require peers': 135,
   'Mainnet data is preserved. Test network data stays on disk until you remove it with Delete Test Network Data.': 136,
   Mainnet: 137,
   'Testnet3 (BCH test network)': 138,
@@ -181,10 +180,8 @@ const dict = {
   'Peers connected, inbound and outbound': 163,
   '${total} (in: ${inbound}, out: ${outbound})': 164,
   Chain: 165,
-  pruned: 166,
-  archival: 167,
   Blocks: 168,
-  'Blocks verified, out of the best height peers have offered': 169,
+  'Local block height and the sync target, when known': 169,
   Sync: 170,
   Complete: 171,
   'Node Runtime Info': 172,
@@ -194,6 +191,10 @@ const dict = {
   'Show the RPC username, password, and the RPC port of the network BCHD is running.': 175,
   'RPC Credentials': 176,
   Port: 177,
+  // utils.ts
+  'Waiting for a sync target': 178,
+  // actions/config/autoconfig.ts
+  'These fields were provided by a task and cannot be edited': 179,
 } as const
 
 /**
