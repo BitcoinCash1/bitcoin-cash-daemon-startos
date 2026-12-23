@@ -6,20 +6,15 @@ export const current = VersionInfo.of({
   version: '0.22.4:4',
   releaseNotes: {
     en_US: `- Node Info no longer says Complete before BCHD knows the height it has to reach. Until then, Node Info and Blockchain Sync say Waiting for a sync target. A pruned node is no longer called archival.
-- Blockchain data and logs that older versions left in an existing backup are removed at the next backup.
-- Requires StartOS 0.4.3 or newer.`,
+- Blockchain data and logs that older versions left in an existing backup are removed at the next backup.`,
     es_ES: `- Información del nodo ya no indica Completada antes de que BCHD sepa qué altura debe alcanzar. Hasta entonces, Información del nodo y Sincronización de la cadena muestran Esperando una altura objetivo de sincronización. Un nodo podado ya no aparece como completo.
-- Los datos de la cadena de bloques y los registros que versiones anteriores dejaron en una copia existente se eliminan en la próxima copia.
-- Requiere StartOS 0.4.3 o posterior.`,
+- Los datos de la cadena de bloques y los registros que versiones anteriores dejaron en una copia existente se eliminan en la próxima copia.`,
     de_DE: `- Knoteninformationen zeigt nicht mehr Abgeschlossen an, bevor BCHD die Zielhöhe kennt. Bis dahin steht dort und unter Blockchain-Synchronisierung: Warte auf eine Zielhöhe für die Synchronisierung. Ein gekürzter Knoten wird nicht mehr als vollständig bezeichnet.
-- Blockchain-Daten und Protokolle, die ältere Versionen in einem bestehenden Backup hinterlassen haben, werden beim nächsten Backup entfernt.
-- Erfordert StartOS 0.4.3 oder neuer.`,
+- Blockchain-Daten und Protokolle, die ältere Versionen in einem bestehenden Backup hinterlassen haben, werden beim nächsten Backup entfernt.`,
     pl_PL: `- Informacje o węźle nie pokazują już stanu Zakończona, zanim BCHD pozna docelową wysokość. Do tego czasu Informacje o węźle i Synchronizacja łańcucha pokazują: Oczekiwanie na docelową wysokość synchronizacji. Przycięty węzeł nie jest już opisywany jako pełny.
-- Dane łańcucha bloków i dzienniki pozostawione w istniejącej kopii przez starsze wersje są usuwane przy następnej kopii.
-- Wymaga StartOS 0.4.3 lub nowszego.`,
+- Dane łańcucha bloków i dzienniki pozostawione w istniejącej kopii przez starsze wersje są usuwane przy następnej kopii.`,
     fr_FR: `- Informations sur le nœud n'affiche plus Terminée avant que BCHD connaisse la hauteur à atteindre. D'ici là, Informations sur le nœud et Synchronisation de la chaîne affichent : En attente d'une hauteur cible de synchronisation. Un nœud élagué n'est plus présenté comme complet.
-- Les données de la blockchain et les journaux laissés dans une sauvegarde existante par d'anciennes versions sont supprimés à la prochaine sauvegarde.
-- Nécessite StartOS 0.4.3 ou plus récent.`,
+- Les données de la blockchain et les journaux laissés dans une sauvegarde existante par d'anciennes versions sont supprimés à la prochaine sauvegarde.`,
   },
   migrations: {
     // BitcoinCash1 releases from 0.22.2:3 to 0.22.4:0 reach this version
