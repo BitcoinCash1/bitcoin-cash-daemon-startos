@@ -1,7 +1,7 @@
 # ── Build ───────────────────────────────────────────────────────────
 # Cross-compiled with pure Go (CGO_ENABLED=0), so this stage runs natively on
 # the builder and never needs QEMU, whatever the target arch.
-FROM --platform=$BUILDPLATFORM golang:1.26-bookworm AS bchd-build
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS bchd-build
 
 ARG BCHD_VERSION=v0.22.4
 ARG BCHD_SHA256=e1b2ea12a77660c94e254c97896479652d34384368de7f52b283780a9082fb86
