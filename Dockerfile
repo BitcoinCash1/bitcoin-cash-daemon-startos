@@ -1,10 +1,10 @@
 # ── Build ───────────────────────────────────────────────────────────
 # Cross-compiled with pure Go (CGO_ENABLED=0), so this stage runs natively on
 # the builder and never needs QEMU, whatever the target arch.
-FROM --platform=$BUILDPLATFORM golang:1.25-bookworm AS bchd-build
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS bchd-build
 
-ARG BCHD_VERSION=v0.22.2
-ARG BCHD_SHA256=928835c5ad0b19bd4a9aacb2b597ff7815b376989f43430a3c81ef28b3f2aa2a
+ARG BCHD_VERSION=v0.22.4
+ARG BCHD_SHA256=e1b2ea12a77660c94e254c97896479652d34384368de7f52b283780a9082fb86
 # Redeclared without a default on purpose: giving a predefined build arg a value
 # shadows the one buildx injects, so `ARG TARGETARCH=amd64` would pin every target
 # to an amd64 binary.

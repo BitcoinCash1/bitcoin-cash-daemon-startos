@@ -7,7 +7,7 @@ export const mempoolSettings = sdk.Action.withInput(
   async ({ effects }) => ({
     name: 'Mempool & Block Policy',
     description:
-      'Configure the largest block BCHD accepts and the minimum fee rate it relays.',
+      'Configure the block size BCHD announces to its peers and the minimum fee rate it relays.',
     warning: null,
     allowedStatuses: 'any',
     group: 'Configuration',

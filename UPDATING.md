@@ -21,4 +21,6 @@ The current pin is `ARG BCHD_VERSION=` in `Dockerfile`, with `ARG BCHD_SHA256=` 
    zcat bchd.tar.gz | git get-tar-commit-id   # must match the commit below
    git ls-remote https://github.com/gcash/bchd.git 'refs/tags/v<new version>*'   # the ^{} line, if any
    ```
-3. Update version references in `README.md` and `instructions.md`.
+3. Compare the `go` line of the new `go.mod` with the `golang:` image in `Dockerfile`, and look in the release notes for the
+   Go version upstream recommends for building.
+4. Update version references in `README.md` and `instructions.md`.
