@@ -65,7 +65,7 @@ near-replica of that copy: every difference must be one of those listed below.
   migration that both lines need runs from `current.ts` as well and must be
   safe to run twice.
 - **`assets/` vs `archive/`:** `assets/` is packed into the s9pk as a whole. Here
-  it holds Start9's files (`bchd-logo.svg`, used by the README, `icon.svg` and
+  it holds Start9's files (`bchd-logo.svg`, `icon.svg` and
   `instructions.md`); leave them as Start9 has them. `archive/` holds reference
   material (`ABOUT.md`, picture variants) and is not packed. Never delete
   anything in `archive/`.
