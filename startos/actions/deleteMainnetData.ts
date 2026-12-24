@@ -59,12 +59,14 @@ export const deleteMainnetData = sdk.Action.withInput(
       },
     )
 
-    await storeJson.update(effects, (store) =>
-      store && {
-        ...store,
-        ...emptyChainStatus,
-        ...(store.network === 'mainnet' && { reindexRequest: null }),
-      },
+    await storeJson.update(
+      effects,
+      (store) =>
+        store && {
+          ...store,
+          ...emptyChainStatus,
+          ...(store.network === 'mainnet' && { reindexRequest: null }),
+        },
     )
 
     return {

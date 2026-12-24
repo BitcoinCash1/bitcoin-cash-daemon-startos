@@ -82,7 +82,8 @@ export const autoconfig = sdk.Action.withInput(
     // BCHD refuses to start with txindex/addrindex alongside --prune or --fastsync.
     const network = store?.network ?? 'mainnet'
     const fastsync = input.fastsync ?? conf?.fastsync === 1
-    const setFastSync = supportsFastSync(network) && input.fastsync !== undefined
+    const setFastSync =
+      supportsFastSync(network) && input.fastsync !== undefined
     const fastSyncBlocked = fastSyncBlocksFullChain(
       network,
       fastsync,

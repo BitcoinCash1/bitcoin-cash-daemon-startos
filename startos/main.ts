@@ -63,7 +63,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
         message:
           'BCHD needs every block to rebuild the UTXO set. Turn off Prune Depth and Fast Sync before reindexing. If either has already removed blocks, delete this network’s data and sync again instead.',
       })
-      .catch((err) => console.warn('Unable to report the rejected reindex:', err))
+      .catch((err) =>
+        console.warn('Unable to report the rejected reindex:', err),
+      )
   }
 
   // Per-index rebuild visibility (logs only). When an index is toggled on, BCHD
