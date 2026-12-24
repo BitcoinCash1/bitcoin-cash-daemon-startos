@@ -87,17 +87,19 @@ near-replica of that copy: every difference must be one of those listed below.
   it unless a difference is listed below. The shared workflows follow
   Start9-Community's copy, which tracks the template. When the template, SDK
   or CLI moves, update every package.
-- **Deliberate differences from Start9-Community:** the newer upstream BCHD
-  (`ARG BCHD_VERSION`/`ARG BCHD_SHA256` and the Go build image in the
-  `Dockerfile`); `--blockprioritysize=0` in `main.ts` (block templates filled
-  by fee); until Start9-Community merges its #32, also what BCHD 0.22.4 needs
-  for rebuilds, the relay fee and Fast Sync; translations in `startos/i18n/` and `startos/manifest/i18n.ts`
+- **Deliberate differences from Start9-Community:** `--blockprioritysize=0`
+  in `main.ts` (block templates filled by fee); until Start9-Community merges
+  its #32, also the newer BCHD in `upstream-project` with `patches/`, the Go
+  build image, and what BCHD 0.22.4 needs for rebuilds, the relay fee and Fast
+  Sync; `LICENSE` (MITNC-1.0) and `NOTICE`, where that copy links to BCHD's
+  licence; translations in `startos/i18n/` and `startos/manifest/i18n.ts`
   (Spanish, German, Polish and French, as in the hello-world template;
   Start9-Community's copy has none); `startos/sdk.ts`, `.gitignore` and the
   `Makefile` `ARCHES :=` synced to the hello-world template; `riscv` in the
   Makefile `ARCHES` (BCHD is pure Go and builds for it); `current.ts` also
   running the `0.22.2:3` migration; `check-upstream.yml` +
-  `scripts/auto-bump.sh` (daily upstream check; bumps the version, the source
-  archive's SHA-256 and, when `go.mod` needs it, the Go image; commits the bump
+  `scripts/auto-bump.sh` (daily upstream check; bumps the version, the
+  submodule and, when `go.mod` needs it, the Go image; stops when a patch does
+  not apply; commits the bump
   to `master` through `scripts/with-deploy-key.sh`, whose push starts Tag and Release); `dependabot.yml`; `session-link-guard.yml`; `archive/`; the
   matching README notes.

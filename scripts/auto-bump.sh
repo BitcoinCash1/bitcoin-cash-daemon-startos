@@ -8,10 +8,11 @@
 # starts at package revision 0). If the outgoing current.ts carries an up
 # migration, it is first kept as its own versions/v<version>.ts and added to
 # the version graph, so installs older than it still run that migration.
-# In the Dockerfile it updates `ARG BCHD_VERSION`, `ARG BCHD_SHA256` (of the
-# release's source archive) and, when the release's go.mod needs a newer Go,
-# the golang build image. Then it commits the bump to master; Check Upstream
-# then dispatches Tag and Release.
+# It moves the submodule upstream-project to the release's commit, checks that
+# every patch in patches/ still applies there (if not, it stops without a
+# commit) and, when the release's go.mod needs a newer Go, updates the golang
+# build image in the Dockerfile. Then it commits the bump to master; Check
+# Upstream then dispatches Tag and Release.
 #
 # DRY_RUN=1 edits and commits locally but skips the push.
 set -euo pipefail
@@ -41,26 +42,17 @@ fi
 NEW_VERSION="${UPSTREAM}:0"
 echo "Bumping $CURRENT_VERSION -> $NEW_VERSION"
 
-# Source archive: its sha256 is pinned in the Dockerfile, and its go.mod says
-# which Go it needs.
-ARCHIVE=$(mktemp)
-trap 'rm -f "$ARCHIVE"' EXIT
-curl -fsSL --retry 6 --retry-delay 5 --retry-all-errors -o "$ARCHIVE" \
-  "https://github.com/gcash/bchd/archive/refs/tags/${TAG}.tar.gz"
-SHA256=$(sha256sum "$ARCHIVE" | awk '{print $1}')
-# Upstream publishes no checksums or signatures for its source, so confirm the
-# archive was cut from the tag's commit before pinning its hash.
-# get-tar-commit-id stops reading after the header, so zcat may die of SIGPIPE.
-TAR_COMMIT=$(zcat "$ARCHIVE" 2>/dev/null | git get-tar-commit-id || true)
-TAG_REFS=$(git ls-remote https://github.com/gcash/bchd.git "refs/tags/${TAG}" "refs/tags/${TAG}^{}")
-TAG_COMMIT=$(printf '%s\n' "$TAG_REFS" | awk '/\^\{\}$/ {print $1}' | head -1)
-[ -n "$TAG_COMMIT" ] || TAG_COMMIT=$(printf '%s\n' "$TAG_REFS" | awk '{print $1}' | head -1)
-if [ -z "$TAR_COMMIT" ] || [ "$TAR_COMMIT" != "$TAG_COMMIT" ]; then
-  echo "::error::Archive for $TAG was cut from '${TAR_COMMIT}', but the tag points at '${TAG_COMMIT}'" >&2
+# The release is built from the submodule, pinned to the tag's commit.
+git submodule update --init --depth 1 upstream-project
+git -C upstream-project fetch --quiet --depth 1 origin "+refs/tags/${TAG}:refs/tags/${TAG}"
+git -C upstream-project checkout --quiet --detach "${TAG}^{commit}"
+# A patch that no longer applies may be part of the release now, or may need
+# work. Either way somebody has to look, so nothing is committed or released.
+if ! git -C upstream-project apply --check "$PWD"/patches/*.patch; then
+  echo "::error::A patch in patches/ does not apply to BCHD ${TAG}. Compare it with the release, see UPDATING.md, and bump by hand." >&2
   exit 1
 fi
-GO_NEEDED=$(tar -xzOf "$ARCHIVE" --wildcards '*/go.mod' 2>/dev/null |
-  sed -nE 's/^go[[:space:]]+([0-9]+\.[0-9]+).*/\1/p' | head -1 || true)
+GO_NEEDED=$(sed -nE 's/^go[[:space:]]+([0-9]+\.[0-9]+).*/\1/p' upstream-project/go.mod | head -1)
 
 python3 - "$VERSIONS_DIR" "$CURRENT_VERSION" "$NEW_VERSION" "$UPSTREAM" <<'PY'
 import os, re, sys
@@ -104,8 +96,6 @@ export const current = VersionInfo.of({{
 """)
 PY
 
-sed -i -E "s|^ARG BCHD_VERSION=.*|ARG BCHD_VERSION=${TAG}|" Dockerfile
-sed -i -E "s|^ARG BCHD_SHA256=.*|ARG BCHD_SHA256=${SHA256}|" Dockerfile
 if [ -n "$GO_NEEDED" ]; then
   GO_IMAGE=$(sed -nE 's/.*golang:([0-9]+\.[0-9]+)-.*/\1/p' Dockerfile | head -1)
   if [ -n "$GO_IMAGE" ] && [ "$(printf '%s\n%s\n' "$GO_IMAGE" "$GO_NEEDED" | sort -V | tail -1)" != "$GO_IMAGE" ]; then
@@ -114,7 +104,7 @@ if [ -n "$GO_NEEDED" ]; then
   fi
 fi
 
-git add "$VERSIONS_DIR" Dockerfile
+git add "$VERSIONS_DIR" Dockerfile upstream-project
 git -c user.name="github-actions[bot]" \
     -c user.email="github-actions[bot]@users.noreply.github.com" \
     commit -m "feat: bump BCHD to upstream ${TAG} (${NEW_VERSION})"
