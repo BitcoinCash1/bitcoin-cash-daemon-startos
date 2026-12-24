@@ -3,28 +3,33 @@ import { storeJson } from '../fileModels/store.json'
 import { v_0_22_2_3 } from './v0.22.2.3'
 
 export const current = VersionInfo.of({
-  version: '0.22.4:4',
+  version: '0.22.4:5',
   releaseNotes: {
-    en_US: `- Node Info no longer says Complete before BCHD knows the height it has to reach. Until then, Node Info and Blockchain Sync say Waiting for a sync target. A pruned node is no longer called archival.
-- Blockchain data and logs that older versions left in an existing backup are removed at the next backup.
-- Fix: after Reindex Chainstate, a crash or a stop by BCHD itself no longer makes it start the whole rebuild again.
-- Fix: a Minimum Relay Fee of 0, which current BCHD versions refuse, no longer stops it from starting. The default fee is used instead.`,
-    es_ES: `- Información del nodo ya no indica Completada antes de que BCHD sepa qué altura debe alcanzar. Hasta entonces, Información del nodo y Sincronización de la cadena muestran Esperando una altura objetivo de sincronización. Un nodo podado ya no aparece como completo.
-- Los datos de la cadena de bloques y los registros que versiones anteriores dejaron en una copia existente se eliminan en la próxima copia.
-- Corrección: tras Reindexar el chainstate, si BCHD falla o se detiene por sí mismo ya no vuelve a empezar toda la reconstrucción.
-- Corrección: una Comisión mínima de retransmisión de 0, que las versiones actuales de BCHD rechazan, ya no impide que se inicie. Se usa la comisión predeterminada.`,
-    de_DE: `- Knoteninformationen zeigt nicht mehr Abgeschlossen an, bevor BCHD die Zielhöhe kennt. Bis dahin steht dort und unter Blockchain-Synchronisierung: Warte auf eine Zielhöhe für die Synchronisierung. Ein gekürzter Knoten wird nicht mehr als vollständig bezeichnet.
-- Blockchain-Daten und Protokolle, die ältere Versionen in einem bestehenden Backup hinterlassen haben, werden beim nächsten Backup entfernt.
-- Korrektur: Wenn BCHD nach Chainstate neu indizieren abstürzt oder sich selbst beendet, beginnt der gesamte Neuaufbau nicht mehr von vorn.
-- Korrektur: Eine Mindest-Relaygebühr von 0, die aktuelle BCHD-Versionen ablehnen, verhindert den Start nicht mehr. Stattdessen gilt die Standardgebühr.`,
-    pl_PL: `- Informacje o węźle nie pokazują już stanu Zakończona, zanim BCHD pozna docelową wysokość. Do tego czasu Informacje o węźle i Synchronizacja łańcucha pokazują: Oczekiwanie na docelową wysokość synchronizacji. Przycięty węzeł nie jest już opisywany jako pełny.
-- Dane łańcucha bloków i dzienniki pozostawione w istniejącej kopii przez starsze wersje są usuwane przy następnej kopii.
-- Poprawka: gdy po użyciu Ponownie zindeksuj chainstate BCHD ulegnie awarii albo sam się zatrzyma, cała odbudowa nie zaczyna się już od nowa.
-- Poprawka: Minimalna opłata przekazywania równa 0, którą obecne wersje BCHD odrzucają, nie uniemożliwia już uruchomienia. Używana jest wtedy opłata domyślna.`,
-    fr_FR: `- Informations sur le nœud n'affiche plus Terminée avant que BCHD connaisse la hauteur à atteindre. D'ici là, Informations sur le nœud et Synchronisation de la chaîne affichent : En attente d'une hauteur cible de synchronisation. Un nœud élagué n'est plus présenté comme complet.
-- Les données de la blockchain et les journaux laissés dans une sauvegarde existante par d'anciennes versions sont supprimés à la prochaine sauvegarde.
-- Correction : après Réindexer le chainstate, si BCHD plante ou s'arrête de lui-même, toute la reconstruction ne recommence plus depuis le début.
-- Correction : des Frais de relais minimaux de 0, que les versions actuelles de BCHD refusent, n'empêchent plus son démarrage. Les frais par défaut sont alors utilisés.`,
+    en_US: `- Fix: a crash or a restart just after Reindex Chainstate has started no longer loses the rebuild.
+- If you stopped or restarted BCHD during a Reindex Chainstate on a version before 0.22.4:0, or soon after it, run it again. BCHD 0.22.2 could be left with an incomplete UTXO set and no error.
+- Reindex Chainstate is now disabled while Prune Depth or Fast Sync is on and after Fast Sync was used, because BCHD needs every block for it. Before, the rebuild was skipped without a message. If BCHD finds that blocks are missing, the rebuild is cancelled, you get a notification, and BCHD keeps running.
+- Fix: BCHD no longer fails to start with Fast Sync on a test network. Fast Sync works on Mainnet only and is ignored on the other networks.
+- Excessive Block Size and Minimum Relay Fee only accept values that BCHD can start with. Excessive Block Size does not change which blocks are valid, except on Regtest, and its description now says so.`,
+    es_ES: `- Corrección: un fallo o un reinicio justo después de empezar Reindexar el chainstate ya no hace perder la reconstrucción.
+- Si detuviste o reiniciaste BCHD durante Reindexar el chainstate, o poco después, en una versión anterior a 0.22.4:0, ejecútalo otra vez. BCHD 0.22.2 podía quedar con un conjunto UTXO incompleto y sin ningún error.
+- Reindexar el chainstate está ahora desactivado mientras Profundidad de poda o Sincronización rápida estén activadas y después de haber usado Sincronización rápida, porque BCHD necesita todos los bloques para ello. Antes, la reconstrucción se omitía sin ningún aviso. Si BCHD detecta que faltan bloques, la reconstrucción se cancela, recibes una notificación y BCHD sigue funcionando.
+- Corrección: BCHD ya no deja de arrancar con Sincronización rápida en una red de pruebas. Solo funciona en Mainnet y se ignora en las demás redes.
+- Tamaño de bloque excesivo y Comisión mínima de retransmisión solo aceptan valores con los que BCHD puede arrancar. Tamaño de bloque excesivo no cambia qué bloques son válidos, salvo en Regtest, y su descripción ahora lo indica.`,
+    de_DE: `- Korrektur: Bei einem Absturz oder Neustart kurz nach dem Beginn von Chainstate neu indizieren geht der Neuaufbau nicht mehr verloren.
+- Falls du BCHD während oder kurz nach Chainstate neu indizieren in einer Version vor 0.22.4:0 gestoppt oder neu gestartet hast, führe es noch einmal aus. BCHD 0.22.2 konnte danach ein unvollständiges UTXO-Set haben, ohne Fehlermeldung.
+- Chainstate neu indizieren ist jetzt deaktiviert, solange Pruning-Tiefe oder Schnellsynchronisierung eingeschaltet ist und nachdem die Schnellsynchronisierung verwendet wurde, weil BCHD dafür alle Blöcke braucht. Bisher fiel der Neuaufbau dann ohne Hinweis aus. Stellt BCHD fest, dass Blöcke fehlen, wird der Neuaufbau abgebrochen, du bekommst eine Benachrichtigung, und BCHD läuft weiter.
+- Korrektur: BCHD startet jetzt auch mit Schnellsynchronisierung in einem Testnetz. Sie funktioniert nur auf Mainnet und wird in den anderen Netzwerken ignoriert.
+- Übermäßige Blockgröße und Mindest-Relaygebühr nehmen nur noch Werte an, mit denen BCHD starten kann. Übermäßige Blockgröße ändert nicht, welche Blöcke gültig sind, außer auf Regtest, und die Beschreibung sagt das jetzt.`,
+    pl_PL: `- Poprawka: awaria lub restart tuż po rozpoczęciu Ponownie zindeksuj chainstate nie powoduje już utraty odbudowy.
+- Jeśli BCHD w wersji starszej niż 0.22.4:0 zostało zatrzymane lub zrestartowane w trakcie Ponownie zindeksuj chainstate albo krótko po nim, uruchom tę akcję jeszcze raz. BCHD 0.22.2 mogło zostać z niepełnym zbiorem UTXO, bez żadnego błędu.
+- Ponownie zindeksuj chainstate jest teraz wyłączone, gdy włączono opcję Głębokość przycinania lub Szybka synchronizacja, oraz po użyciu szybkiej synchronizacji, ponieważ BCHD potrzebuje do tego wszystkich bloków. Wcześniej odbudowa była pomijana bez komunikatu. Jeśli BCHD wykryje brak bloków, odbudowa jest anulowana, otrzymujesz powiadomienie, a BCHD działa dalej.
+- Poprawka: BCHD uruchamia się teraz także z opcją Szybka synchronizacja w sieci testowej. Działa ona tylko w sieci Mainnet, a w pozostałych sieciach jest ignorowana.
+- Nadmierny rozmiar bloku i Minimalna opłata przekazywania przyjmują tylko wartości, z którymi BCHD może się uruchomić. Nadmierny rozmiar bloku nie zmienia tego, które bloki są prawidłowe, z wyjątkiem sieci Regtest, i opis teraz to mówi.`,
+    fr_FR: `- Correction : un plantage ou un redémarrage juste après le début de Réindexer le chainstate ne fait plus perdre la reconstruction.
+- Si vous avez arrêté ou redémarré BCHD pendant Réindexer le chainstate, ou peu après, dans une version antérieure à 0.22.4:0, relancez-le. BCHD 0.22.2 pouvait garder un ensemble UTXO incomplet, sans aucune erreur.
+- Réindexer le chainstate est désormais désactivé tant que Profondeur d'élagage ou Synchronisation rapide est activée et après l'utilisation de la synchronisation rapide, car BCHD a besoin de tous les blocs pour cela. Auparavant, la reconstruction était ignorée sans message. Si BCHD constate qu'il manque des blocs, la reconstruction est annulée, vous recevez une notification et BCHD continue de fonctionner.
+- Correction : BCHD démarre maintenant aussi avec Synchronisation rapide sur un réseau de test. Elle fonctionne uniquement sur Mainnet et est ignorée sur les autres réseaux.
+- Taille de bloc excessive et Frais de relais minimaux n'acceptent plus que des valeurs avec lesquelles BCHD peut démarrer. Taille de bloc excessive ne change pas quels blocs sont valides, sauf sur Regtest, et sa description l'indique désormais.`,
   },
   migrations: {
     // BitcoinCash1 releases from 0.22.2:3 to 0.22.4:0 reach this version

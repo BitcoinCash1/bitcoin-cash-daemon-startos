@@ -56,7 +56,7 @@ const dict = {
   'Address Index': 50,
   'Lets BCHD answer "all transactions for an address" queries itself (the searchrawtransactions RPC and gRPC address queries). It is the slow part of initial sync (upstream bchd issue #219), so leave it off unless something queries addresses straight from BCHD; Fulcrum and the BCH Explorer do not. Requires Transaction Index. Turning it on later rebuilds the index from genesis.': 51,
   'Fast Sync': 52,
-  'Skip downloading and processing all blocks before the latest hardcoded checkpoint. BCHD starts from the checkpoint UTXO state and only syncs forward from there, dramatically reducing initial sync time. If the node is already past the checkpoint, this flag is automatically ignored. Incompatible with Transaction Index and Address Index — enabling Fast Sync will automatically disable both.': 53,
+  'Skip downloading and processing all blocks before the latest hardcoded checkpoint. BCHD starts from the checkpoint UTXO state and only syncs forward from there, dramatically reducing initial sync time. Works on Mainnet only; the other networks ignore it. If the node is already past the checkpoint, this flag is automatically ignored. Once started, leave it on until the node is synced: BCHD does not start without it before the UTXO set is complete. Incompatible with Transaction Index and Address Index — enabling Fast Sync will automatically disable both.': 183,
   'PERMANENT: Once Fast Sync is used, Transaction Index is locked out for the lifetime of this data directory. Pre-checkpoint blocks are never downloaded and cannot be indexed retroactively. If you later need txindex (required by Fulcrum), you must run Maintenance → Delete Mainnet Data and re-sync from genesis.': 54,
   'Prune Depth': 55,
   'Number of recent blocks to retain. 0 = disabled (keep full chain). Minimum 288 blocks when enabled. Incompatible with txindex.': 56,
@@ -85,7 +85,7 @@ const dict = {
   'Advertise Clearnet Inbound': 79,
   'Publish your public IPv4 and IPv6 clearnet endpoints for inbound peers. Not advertised in Onion-Only Mode. Disabled by default for privacy.': 80,
   'Excessive Block Size': 81,
-  "Largest block, in bytes, that BCHD accepts. The minimum is BCHD's default, 32000000 (32 MB).": 82,
+  "Block size, in bytes, that BCHD announces to its peers and sizes its message limits for. It does not change which blocks are valid, except on Regtest. The minimum is 32000000 (32 MB), BCHD's default on Mainnet.": 184,
   'Minimum Relay Fee': 83,
   'Minimum fee rate (BCH/kB) for relaying transactions. Must be above 0; BCHD refuses to start with 0.': 84,
   // actions/config/autoconfig.ts
@@ -143,7 +143,7 @@ const dict = {
   Password: 131,
   // actions/mempoolSettings.ts
   'Mempool & Block Policy': 132,
-  'Configure the largest block BCHD accepts and the minimum fee rate it relays.': 133,
+  'Configure the block size BCHD announces to its peers and the minimum fee rate it relays.': 185,
   // actions/networkSettings.ts
   'Chain Network': 134,
   'Each network keeps its own data directory, so switching back finds its chain where it was left.\n- Mainnet: the real Bitcoin Cash network\n- Testnet3: the BCH test network\n- Testnet4: version 4 of the BCH test network\n- Chipnet: the network for testing upcoming upgrades\n- Regtest: a local, private test network that does not require peers': 135,
@@ -195,6 +195,9 @@ const dict = {
   'Waiting for a sync target': 178,
   // actions/config/autoconfig.ts
   'These fields were provided by a task and cannot be edited': 179,
+  'The rebuild needs every block, so it does not work with Prune Depth or Fast Sync on, or after either was used.': 180,
+  'Reindex Chainstate cancelled': 181,
+  'BCHD can only rebuild the UTXO set when it has every block, and pruning or Fast Sync has left some out. It keeps running with the UTXO set it has. If that is damaged, delete the data of this network and sync again.': 182,
 } as const
 
 /**
