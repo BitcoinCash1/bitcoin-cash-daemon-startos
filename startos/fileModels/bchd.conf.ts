@@ -54,7 +54,34 @@ export const bchdConf = FileHelper.ini(
     subpath: 'bchd.conf',
   },
   shape,
+  {},
+  {
+    // The ini library makes a section such as [Application Options] an object
+    // without a prototype, and the SDK never takes two of those for equal. The
+    // service would restart whenever something touches the file, as chattr in
+    // the nocow step does.
+    onRead: (conf) => structuredClone(conf),
+    onWrite: (conf) => conf,
+  },
 )
+
+/**
+ * Whether bchd.conf sets an option that the model has no field for. BCHD takes
+ * its name in any case, at the top and under [Application Options].
+ */
+export const setByUser = (
+  conf: Record<string, unknown> | null,
+  option: string,
+): boolean =>
+  Object.entries(conf ?? {}).some(([key, value]) => {
+    const name = key.toLowerCase()
+    if (name === option) return true
+    return (
+      name === 'application options' &&
+      typeof value === 'object' &&
+      setByUser(value as Record<string, unknown> | null, option)
+    )
+  })
 
 // Config spec for user-facing action and autoconfig
 export const fullConfigSpec = sdk.InputSpec.of({

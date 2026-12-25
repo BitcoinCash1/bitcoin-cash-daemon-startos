@@ -19,7 +19,7 @@ import {
   waitingForSyncTarget,
   withDataLock,
 } from './utils'
-import { bchdConf, defaultMinRelayFee } from './fileModels/bchd.conf'
+import { bchdConf, defaultMinRelayFee, setByUser } from './fileModels/bchd.conf'
 import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
 
@@ -154,7 +154,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   // Every peer that comes in through Tor has the address of the StartOS bridge,
   // and BCHD accepts five peers per address unless it is a loopback one.
-  if (onions.length > 0 && conf?.maxpeersperip === undefined) {
+  if (onions.length > 0 && !setByUser(conf, 'maxpeersperip')) {
     bchdArgs.push(`--maxpeersperip=${conf?.maxpeers ?? 125}`)
   }
 
