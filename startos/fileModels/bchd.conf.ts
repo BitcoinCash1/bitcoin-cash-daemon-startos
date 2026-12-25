@@ -53,6 +53,15 @@ export const bchdConf = FileHelper.ini(
     subpath: 'bchd.conf',
   },
   shape,
+  {},
+  {
+    // The ini library makes a section such as [Application Options] an object
+    // without a prototype, and the SDK never takes two of those for equal. The
+    // service would restart whenever something touches the file, as chattr in
+    // the nocow step does.
+    onRead: (conf) => structuredClone(conf),
+    onWrite: (conf) => conf,
+  },
 )
 
 // Config spec for user-facing action and autoconfig
