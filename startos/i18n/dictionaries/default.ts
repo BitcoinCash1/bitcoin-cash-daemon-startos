@@ -197,7 +197,7 @@ const dict = {
   'These fields were provided by a task and cannot be edited': 179,
   'The rebuild needs every block, so it does not work with Prune Depth or Fast Sync on, or after either was used.': 180,
   'Reindex Chainstate cancelled': 181,
-  'BCHD can only rebuild the UTXO set when it has every block, and pruning or Fast Sync has left some out. It keeps running with the UTXO set it has. If that is damaged, delete the data of this network and sync again.': 182,
+  'BCHD needs every block to rebuild the UTXO set. Turn off Prune Depth and Fast Sync before reindexing. If either has already removed blocks, delete this network’s data and sync again instead.': 182,
 } as const
 
 /**

@@ -1,35 +1,26 @@
+import { randomUUID } from 'node:crypto'
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
-import { storeJson } from '../fileModels/store.json'
+import { shape, storeJson } from '../fileModels/store.json'
 import { v_0_22_2_3 } from './v0.22.2.3'
 
 export const current = VersionInfo.of({
-  version: '0.22.4:5',
+  version: '0.22.4:6',
   releaseNotes: {
-    en_US: `- Fix: a crash or a restart just after Reindex Chainstate has started no longer loses the rebuild.
-- If you stopped or restarted BCHD during a Reindex Chainstate on a version before 0.22.4:0, or soon after it, run it again. BCHD 0.22.2 could be left with an incomplete UTXO set and no error.
-- Reindex Chainstate is now disabled while Prune Depth or Fast Sync is on and after Fast Sync was used, because BCHD needs every block for it. Before, the rebuild was skipped without a message. If BCHD finds that blocks are missing, the rebuild is cancelled, you get a notification, and BCHD keeps running.
-- Fix: BCHD no longer fails to start with Fast Sync on a test network. Fast Sync works on Mainnet only and is ignored on the other networks.
-- Excessive Block Size and Minimum Relay Fee only accept values that BCHD can start with. Excessive Block Size does not change which blocks are valid, except on Regtest, and its description now says so.`,
-    es_ES: `- Corrección: un fallo o un reinicio justo después de empezar Reindexar el chainstate ya no hace perder la reconstrucción.
-- Si detuviste o reiniciaste BCHD durante Reindexar el chainstate, o poco después, en una versión anterior a 0.22.4:0, ejecútalo otra vez. BCHD 0.22.2 podía quedar con un conjunto UTXO incompleto y sin ningún error.
-- Reindexar el chainstate está ahora desactivado mientras Profundidad de poda o Sincronización rápida estén activadas y después de haber usado Sincronización rápida, porque BCHD necesita todos los bloques para ello. Antes, la reconstrucción se omitía sin ningún aviso. Si BCHD detecta que faltan bloques, la reconstrucción se cancela, recibes una notificación y BCHD sigue funcionando.
-- Corrección: BCHD ya no deja de arrancar con Sincronización rápida en una red de pruebas. Solo funciona en Mainnet y se ignora en las demás redes.
-- Tamaño de bloque excesivo y Comisión mínima de retransmisión solo aceptan valores con los que BCHD puede arrancar. Tamaño de bloque excesivo no cambia qué bloques son válidos, salvo en Regtest, y su descripción ahora lo indica.`,
-    de_DE: `- Korrektur: Bei einem Absturz oder Neustart kurz nach dem Beginn von Chainstate neu indizieren geht der Neuaufbau nicht mehr verloren.
-- Falls du BCHD während oder kurz nach Chainstate neu indizieren in einer Version vor 0.22.4:0 gestoppt oder neu gestartet hast, führe es noch einmal aus. BCHD 0.22.2 konnte danach ein unvollständiges UTXO-Set haben, ohne Fehlermeldung.
-- Chainstate neu indizieren ist jetzt deaktiviert, solange Pruning-Tiefe oder Schnellsynchronisierung eingeschaltet ist und nachdem die Schnellsynchronisierung verwendet wurde, weil BCHD dafür alle Blöcke braucht. Bisher fiel der Neuaufbau dann ohne Hinweis aus. Stellt BCHD fest, dass Blöcke fehlen, wird der Neuaufbau abgebrochen, du bekommst eine Benachrichtigung, und BCHD läuft weiter.
-- Korrektur: BCHD startet jetzt auch mit Schnellsynchronisierung in einem Testnetz. Sie funktioniert nur auf Mainnet und wird in den anderen Netzwerken ignoriert.
-- Übermäßige Blockgröße und Mindest-Relaygebühr nehmen nur noch Werte an, mit denen BCHD starten kann. Übermäßige Blockgröße ändert nicht, welche Blöcke gültig sind, außer auf Regtest, und die Beschreibung sagt das jetzt.`,
-    pl_PL: `- Poprawka: awaria lub restart tuż po rozpoczęciu Ponownie zindeksuj chainstate nie powoduje już utraty odbudowy.
-- Jeśli BCHD w wersji starszej niż 0.22.4:0 zostało zatrzymane lub zrestartowane w trakcie Ponownie zindeksuj chainstate albo krótko po nim, uruchom tę akcję jeszcze raz. BCHD 0.22.2 mogło zostać z niepełnym zbiorem UTXO, bez żadnego błędu.
-- Ponownie zindeksuj chainstate jest teraz wyłączone, gdy włączono opcję Głębokość przycinania lub Szybka synchronizacja, oraz po użyciu szybkiej synchronizacji, ponieważ BCHD potrzebuje do tego wszystkich bloków. Wcześniej odbudowa była pomijana bez komunikatu. Jeśli BCHD wykryje brak bloków, odbudowa jest anulowana, otrzymujesz powiadomienie, a BCHD działa dalej.
-- Poprawka: BCHD uruchamia się teraz także z opcją Szybka synchronizacja w sieci testowej. Działa ona tylko w sieci Mainnet, a w pozostałych sieciach jest ignorowana.
-- Nadmierny rozmiar bloku i Minimalna opłata przekazywania przyjmują tylko wartości, z którymi BCHD może się uruchomić. Nadmierny rozmiar bloku nie zmienia tego, które bloki są prawidłowe, z wyjątkiem sieci Regtest, i opis teraz to mówi.`,
-    fr_FR: `- Correction : un plantage ou un redémarrage juste après le début de Réindexer le chainstate ne fait plus perdre la reconstruction.
-- Si vous avez arrêté ou redémarré BCHD pendant Réindexer le chainstate, ou peu après, dans une version antérieure à 0.22.4:0, relancez-le. BCHD 0.22.2 pouvait garder un ensemble UTXO incomplet, sans aucune erreur.
-- Réindexer le chainstate est désormais désactivé tant que Profondeur d'élagage ou Synchronisation rapide est activée et après l'utilisation de la synchronisation rapide, car BCHD a besoin de tous les blocs pour cela. Auparavant, la reconstruction était ignorée sans message. Si BCHD constate qu'il manque des blocs, la reconstruction est annulée, vous recevez une notification et BCHD continue de fonctionner.
-- Correction : BCHD démarre maintenant aussi avec Synchronisation rapide sur un réseau de test. Elle fonctionne uniquement sur Mainnet et est ignorée sur les autres réseaux.
-- Taille de bloc excessive et Frais de relais minimaux n'acceptent plus que des valeurs avec lesquelles BCHD peut démarrer. Taille de bloc excessive ne change pas quels blocs sont valides, sauf sur Regtest, et sa description l'indique désormais.`,
+    en_US: `- Fix: if BCHD crashes or is killed during Reindex Chainstate or just after it, the old UTXO set no longer comes back. BCHD now starts a rebuild again that it had not saved yet, continues one it had saved, and does not repeat a finished one.
+- If BCHD crashed or was killed during a Reindex Chainstate on an earlier version, or in the 30 minutes after it, run it again.
+- Saving Node Settings on a test network no longer turns off Transaction Index and Address Index because of a Fast Sync setting for Mainnet, and that setting is kept.`,
+    es_ES: `- Corrección: si BCHD falla o se cierra de forma forzada durante Reindexar el chainstate o justo después, ya no vuelve el conjunto UTXO anterior. BCHD empieza de nuevo una reconstrucción que aún no había guardado, continúa la que había guardado y no repite una terminada.
+- Si BCHD falló o se cerró de forma forzada durante Reindexar el chainstate en una versión anterior, o en los 30 minutos siguientes, ejecútalo otra vez.
+- Guardar Ajustes del nodo en una red de pruebas ya no desactiva Índice de transacciones ni Índice de direcciones por un ajuste de Sincronización rápida para Mainnet, y ese ajuste se conserva.`,
+    de_DE: `- Korrektur: Wenn BCHD während Chainstate neu indizieren oder kurz danach abstürzt oder hart beendet wird, kommt das alte UTXO-Set nicht mehr zurück. BCHD beginnt einen noch nicht gespeicherten Neuaufbau erneut, setzt einen gespeicherten fort und wiederholt einen fertigen nicht.
+- Falls BCHD in einer früheren Version während Chainstate neu indizieren oder in den 30 Minuten danach abgestürzt ist oder hart beendet wurde, führe es noch einmal aus.
+- Das Speichern von Knoteneinstellungen in einem Testnetz schaltet Transaktionsindex und Adressindex nicht mehr wegen einer Einstellung von Schnellsynchronisierung für Mainnet aus, und diese Einstellung bleibt erhalten.`,
+    pl_PL: `- Poprawka: gdy BCHD ulegnie awarii lub zostanie wymuszone jego zamknięcie w trakcie Ponownie zindeksuj chainstate albo tuż po nim, stary zbiór UTXO już nie wraca. BCHD zaczyna od nowa odbudowę, której jeszcze nie zapisało, kontynuuje zapisaną i nie powtarza ukończonej.
+- Jeśli we wcześniejszej wersji BCHD uległo awarii lub zostało wymuszone jego zamknięcie w trakcie Ponownie zindeksuj chainstate albo w ciągu 30 minut po nim, uruchom tę akcję jeszcze raz.
+- Zapisanie Ustawienia węzła w sieci testowej nie wyłącza już opcji Indeks transakcji i Indeks adresów z powodu ustawienia Szybka synchronizacja dla sieci Mainnet, a to ustawienie zostaje zachowane.`,
+    fr_FR: `- Correction : si BCHD plante ou est arrêté de force pendant Réindexer le chainstate ou juste après, l'ancien ensemble UTXO ne revient plus. BCHD recommence une reconstruction qu'il n'avait pas encore enregistrée, continue celle qu'il avait enregistrée et ne répète pas une reconstruction terminée.
+- Si BCHD a planté ou a été arrêté de force pendant Réindexer le chainstate dans une version antérieure, ou dans les 30 minutes suivantes, relancez-le.
+- Enregistrer Paramètres du nœud sur un réseau de test ne désactive plus Index des transactions ni Index des adresses à cause d'un réglage Synchronisation rapide prévu pour Mainnet, et ce réglage est conservé.`,
   },
   migrations: {
     // BitcoinCash1 releases from 0.22.2:3 to 0.22.4:0 reach this version
@@ -39,9 +30,18 @@ export const current = VersionInfo.of({
     up: async (opts) => {
       const up = v_0_22_2_3.options.migrations.up
       if (typeof up === 'function') await up(opts)
-      // Earlier versions could set this on a node without peers. A synced node
-      // sets it again on its next start.
-      await storeJson.merge(opts.effects, { fullySynced: false })
+      await storeJson.update(opts.effects, (current) => {
+        const { reindexChainstate, ...store } = current ?? shape.parse({})
+        return {
+          ...store,
+          // Earlier versions could set this on a node without peers. A synced
+          // node sets it again on its next start.
+          fullySynced: false,
+          // A rebuild that was still waiting becomes a request.
+          reindexRequest:
+            reindexChainstate === true ? randomUUID() : store.reindexRequest,
+        }
+      })
     },
     down: IMPOSSIBLE,
   },

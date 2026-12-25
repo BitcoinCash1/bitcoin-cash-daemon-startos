@@ -1,31 +1,15 @@
 # Updating the upstream version
 
-This package builds **BCHD** (Go BCH full node) from source in `Dockerfile`'s `bchd-build` stage.
-Upstream releases live at [github.com/gcash/bchd](https://github.com/gcash/bchd/releases).
-
-## Determining the upstream version
-
-Check the latest tag on the [releases page](https://github.com/gcash/bchd/releases).
-The current pin is `ARG BCHD_VERSION=` in `Dockerfile`, with `ARG BCHD_SHA256=` the SHA-256 of that tag's source archive.
-
-## Applying the bump
+This package builds [BCHD](https://github.com/gcash/bchd/releases) from the release commit pinned in `upstream-project`.
 
 The daily **Check Upstream** workflow runs `scripts/auto-bump.sh`, which does all
 of this except the README and instructions references, and adds placeholder
-English release notes that the translations are then added to. By hand:
+English release notes that the translations are then added to. It stops without a
+commit when a patch no longer applies to the new release. By hand:
 
-1. Update `ARG BCHD_VERSION=v<new version>` in `Dockerfile`.
-2. Update `ARG BCHD_SHA256=` to the new archive's SHA-256. Upstream publishes no checksums or
-   signatures for its source, so hash the exact archive the build downloads, and confirm it was cut
-   from the tag's commit:
-
-   ```sh
-   curl -fsSLo bchd.tar.gz https://github.com/gcash/bchd/archive/refs/tags/v<new version>.tar.gz
-   sha256sum bchd.tar.gz
-   zcat bchd.tar.gz | git get-tar-commit-id   # must match the commit below
-   git ls-remote https://github.com/gcash/bchd.git 'refs/tags/v<new version>*'   # the ^{} line, if any
-   ```
-3. If the new `go.mod` asks for a newer Go than the `golang:` build image, move the image to it.
+1. Fetch the release tag in `upstream-project`, check out its commit, and stage the submodule pointer.
+2. Review each patch in `patches/` against its retirement condition. The Dockerfile refuses to build if a remaining patch does not apply.
+3. Compare the `go` line in `upstream-project/go.mod` with the `golang:` image in `Dockerfile` and the toolchain recommended in the upstream release notes.
 4. Set `version` in `startos/versions/current.ts` to `<new version>:0` and rewrite `releaseNotes`. If
    the outgoing `current.ts` has an up migration, first keep it as `startos/versions/v<old version>.ts`
    and add it to `startos/versions/index.ts`.
