@@ -4,18 +4,18 @@ import { shape, storeJson } from '../fileModels/store.json'
 import { v_0_22_2_3 } from './v0.22.2.3'
 
 export const current = VersionInfo.of({
-  version: '0.22.4:7',
+  version: '0.22.4:8',
   releaseNotes: {
-    en_US: `- Fix: BCHD now accepts more than five peers at a time through Tor. They all reach it from the same address, and BCHD allows five connections per address. With an onion address on the Peer Interface, that limit is now your Max Peers setting, unless bchd.conf has its own maxpeersperip line.
-- Fix: BCHD now announces an onion address as soon as you add it to the Peer Interface. Before, it did so only after the next restart. It restarts by itself when you add or remove one.`,
-    es_ES: `- Corrección: BCHD ya acepta más de cinco pares a la vez a través de Tor. Todos llegan desde la misma dirección, y BCHD permite cinco conexiones por dirección. Con una dirección onion en la Interfaz de pares, ese límite es ahora tu ajuste Máximo de pares, salvo que bchd.conf tenga su propia línea maxpeersperip.
-- Corrección: BCHD anuncia ahora una dirección onion en cuanto la añades a la Interfaz de pares. Antes solo lo hacía tras el siguiente reinicio. Se reinicia solo cuando añades o quitas una.`,
-    de_DE: `- Korrektur: BCHD nimmt jetzt mehr als fünf Peers gleichzeitig über Tor an. Sie kommen alle von derselben Adresse, und BCHD erlaubt fünf Verbindungen pro Adresse. Mit einer Onion-Adresse an der Peer-Schnittstelle gilt dafür jetzt deine Einstellung Maximale Peers, außer bchd.conf hat eine eigene Zeile maxpeersperip.
-- Korrektur: BCHD gibt eine Onion-Adresse jetzt bekannt, sobald du sie der Peer-Schnittstelle hinzufügst. Bisher geschah das erst nach dem nächsten Neustart. Es startet von selbst neu, wenn du eine hinzufügst oder entfernst.`,
-    pl_PL: `- Poprawka: BCHD przyjmuje teraz więcej niż pięć węzłów naraz przez Tor. Wszystkie łączą się z tego samego adresu, a BCHD pozwala na pięć połączeń z jednego adresu. Gdy Interfejs węzłów ma adres onion, limitem jest teraz ustawienie Maksymalna liczba węzłów, chyba że bchd.conf ma własny wiersz maxpeersperip.
-- Poprawka: BCHD ogłasza teraz adres onion od razu po dodaniu go do Interfejsu węzłów. Wcześniej działo się to dopiero po następnym uruchomieniu. BCHD uruchamia się ponownie samo po dodaniu lub usunięciu takiego adresu.`,
-    fr_FR: `- Correction : BCHD accepte désormais plus de cinq pairs à la fois par Tor. Ils arrivent tous de la même adresse, et BCHD autorise cinq connexions par adresse. Avec une adresse onion sur l'Interface des pairs, cette limite est désormais votre réglage Nombre maximal de pairs, sauf si bchd.conf contient sa propre ligne maxpeersperip.
-- Correction : BCHD annonce désormais une adresse onion dès que vous l'ajoutez à l'Interface des pairs. Auparavant, il ne le faisait qu'après le redémarrage suivant. Il redémarre de lui-même lorsque vous en ajoutez ou en retirez une.`,
+    en_US: `- Fix: BCHD no longer restarts again and again when bchd.conf has a section line such as [Application Options].
+- Fix: your own maxpeersperip in bchd.conf now also counts under [Application Options] and with other upper and lower case. Before, an onion address on the Peer Interface replaced it with your Max Peers setting.`,
+    es_ES: `- Corrección: BCHD ya no se reinicia una y otra vez cuando bchd.conf contiene una línea de sección como [Application Options].
+- Corrección: tu propio maxpeersperip en bchd.conf cuenta ahora también en la sección [Application Options] y con otras mayúsculas o minúsculas. Antes, con una dirección onion en la Interfaz de pares, lo sustituía tu ajuste Máximo de pares.`,
+    de_DE: `- Korrektur: BCHD startet nicht mehr immer wieder neu, wenn bchd.conf eine Abschnittszeile wie [Application Options] enthält.
+- Korrektur: Dein eigenes maxpeersperip in bchd.conf gilt jetzt auch unter [Application Options] und in anderer Groß- und Kleinschreibung. Bisher trat bei einer Onion-Adresse an der Peer-Schnittstelle deine Einstellung Maximale Peers an seine Stelle.`,
+    pl_PL: `- Poprawka: BCHD nie uruchamia się już raz po raz od nowa, gdy bchd.conf zawiera wiersz sekcji, taki jak [Application Options].
+- Poprawka: własne maxpeersperip w bchd.conf działa teraz także w sekcji [Application Options] i przy innej wielkości liter. Wcześniej, gdy Interfejs węzłów miał adres onion, zastępowało je ustawienie Maksymalna liczba węzłów.`,
+    fr_FR: `- Correction : BCHD ne redémarre plus sans cesse lorsque bchd.conf contient une ligne de section comme [Application Options].
+- Correction : votre propre maxpeersperip dans bchd.conf compte désormais aussi sous [Application Options] et avec d'autres majuscules ou minuscules. Auparavant, avec une adresse onion sur l'Interface des pairs, votre réglage Nombre maximal de pairs le remplaçait.`,
   },
   migrations: {
     // BitcoinCash1 releases from 0.22.2:3 to 0.22.4:0 reach this version
