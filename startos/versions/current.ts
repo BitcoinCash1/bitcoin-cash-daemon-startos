@@ -4,23 +4,18 @@ import { shape, storeJson } from '../fileModels/store.json'
 import { v_0_22_2_3 } from './v0.22.2.3'
 
 export const current = VersionInfo.of({
-  version: '0.22.4:6',
+  version: '0.22.4:7',
   releaseNotes: {
-    en_US: `- Fix: if BCHD crashes or is killed during Reindex Chainstate or just after it, the old UTXO set no longer comes back. BCHD now starts a rebuild again that it had not saved yet, continues one it had saved, and does not repeat a finished one.
-- If BCHD crashed or was killed during a Reindex Chainstate on an earlier version, or in the 30 minutes after it, run it again.
-- Saving Node Settings on a test network no longer turns off Transaction Index and Address Index because of a Fast Sync setting for Mainnet, and that setting is kept.`,
-    es_ES: `- Corrección: si BCHD falla o se cierra de forma forzada durante Reindexar el chainstate o justo después, ya no vuelve el conjunto UTXO anterior. BCHD empieza de nuevo una reconstrucción que aún no había guardado, continúa la que había guardado y no repite una terminada.
-- Si BCHD falló o se cerró de forma forzada durante Reindexar el chainstate en una versión anterior, o en los 30 minutos siguientes, ejecútalo otra vez.
-- Guardar Ajustes del nodo en una red de pruebas ya no desactiva Índice de transacciones ni Índice de direcciones por un ajuste de Sincronización rápida para Mainnet, y ese ajuste se conserva.`,
-    de_DE: `- Korrektur: Wenn BCHD während Chainstate neu indizieren oder kurz danach abstürzt oder hart beendet wird, kommt das alte UTXO-Set nicht mehr zurück. BCHD beginnt einen noch nicht gespeicherten Neuaufbau erneut, setzt einen gespeicherten fort und wiederholt einen fertigen nicht.
-- Falls BCHD in einer früheren Version während Chainstate neu indizieren oder in den 30 Minuten danach abgestürzt ist oder hart beendet wurde, führe es noch einmal aus.
-- Das Speichern von Knoteneinstellungen in einem Testnetz schaltet Transaktionsindex und Adressindex nicht mehr wegen einer Einstellung von Schnellsynchronisierung für Mainnet aus, und diese Einstellung bleibt erhalten.`,
-    pl_PL: `- Poprawka: gdy BCHD ulegnie awarii lub zostanie wymuszone jego zamknięcie w trakcie Ponownie zindeksuj chainstate albo tuż po nim, stary zbiór UTXO już nie wraca. BCHD zaczyna od nowa odbudowę, której jeszcze nie zapisało, kontynuuje zapisaną i nie powtarza ukończonej.
-- Jeśli we wcześniejszej wersji BCHD uległo awarii lub zostało wymuszone jego zamknięcie w trakcie Ponownie zindeksuj chainstate albo w ciągu 30 minut po nim, uruchom tę akcję jeszcze raz.
-- Zapisanie Ustawienia węzła w sieci testowej nie wyłącza już opcji Indeks transakcji i Indeks adresów z powodu ustawienia Szybka synchronizacja dla sieci Mainnet, a to ustawienie zostaje zachowane.`,
-    fr_FR: `- Correction : si BCHD plante ou est arrêté de force pendant Réindexer le chainstate ou juste après, l'ancien ensemble UTXO ne revient plus. BCHD recommence une reconstruction qu'il n'avait pas encore enregistrée, continue celle qu'il avait enregistrée et ne répète pas une reconstruction terminée.
-- Si BCHD a planté ou a été arrêté de force pendant Réindexer le chainstate dans une version antérieure, ou dans les 30 minutes suivantes, relancez-le.
-- Enregistrer Paramètres du nœud sur un réseau de test ne désactive plus Index des transactions ni Index des adresses à cause d'un réglage Synchronisation rapide prévu pour Mainnet, et ce réglage est conservé.`,
+    en_US: `- Fix: BCHD now accepts more than five peers at a time through Tor. They all reach it from the same address, and BCHD allows five connections per address. With an onion address on the Peer Interface, that limit is now your Max Peers setting, unless bchd.conf has its own maxpeersperip line.
+- Fix: BCHD now announces an onion address as soon as you add it to the Peer Interface. Before, it did so only after the next restart. It restarts by itself when you add or remove one.`,
+    es_ES: `- Corrección: BCHD ya acepta más de cinco pares a la vez a través de Tor. Todos llegan desde la misma dirección, y BCHD permite cinco conexiones por dirección. Con una dirección onion en la Interfaz de pares, ese límite es ahora tu ajuste Máximo de pares, salvo que bchd.conf tenga su propia línea maxpeersperip.
+- Corrección: BCHD anuncia ahora una dirección onion en cuanto la añades a la Interfaz de pares. Antes solo lo hacía tras el siguiente reinicio. Se reinicia solo cuando añades o quitas una.`,
+    de_DE: `- Korrektur: BCHD nimmt jetzt mehr als fünf Peers gleichzeitig über Tor an. Sie kommen alle von derselben Adresse, und BCHD erlaubt fünf Verbindungen pro Adresse. Mit einer Onion-Adresse an der Peer-Schnittstelle gilt dafür jetzt deine Einstellung Maximale Peers, außer bchd.conf hat eine eigene Zeile maxpeersperip.
+- Korrektur: BCHD gibt eine Onion-Adresse jetzt bekannt, sobald du sie der Peer-Schnittstelle hinzufügst. Bisher geschah das erst nach dem nächsten Neustart. Es startet von selbst neu, wenn du eine hinzufügst oder entfernst.`,
+    pl_PL: `- Poprawka: BCHD przyjmuje teraz więcej niż pięć węzłów naraz przez Tor. Wszystkie łączą się z tego samego adresu, a BCHD pozwala na pięć połączeń z jednego adresu. Gdy Interfejs węzłów ma adres onion, limitem jest teraz ustawienie Maksymalna liczba węzłów, chyba że bchd.conf ma własny wiersz maxpeersperip.
+- Poprawka: BCHD ogłasza teraz adres onion od razu po dodaniu go do Interfejsu węzłów. Wcześniej działo się to dopiero po następnym uruchomieniu. BCHD uruchamia się ponownie samo po dodaniu lub usunięciu takiego adresu.`,
+    fr_FR: `- Correction : BCHD accepte désormais plus de cinq pairs à la fois par Tor. Ils arrivent tous de la même adresse, et BCHD autorise cinq connexions par adresse. Avec une adresse onion sur l'Interface des pairs, cette limite est désormais votre réglage Nombre maximal de pairs, sauf si bchd.conf contient sa propre ligne maxpeersperip.
+- Correction : BCHD annonce désormais une adresse onion dès que vous l'ajoutez à l'Interface des pairs. Auparavant, il ne le faisait qu'après le redémarrage suivant. Il redémarre de lui-même lorsque vous en ajoutez ou en retirez une.`,
   },
   migrations: {
     // BitcoinCash1 releases from 0.22.2:3 to 0.22.4:0 reach this version
